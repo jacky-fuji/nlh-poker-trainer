@@ -3,10 +3,11 @@
  * (e.g. in airplane mode) after the first visit.
  */
 const CACHE_PREFIX = 'nlh-poker-trainer-v';
-const CACHE_NAME = `${CACHE_PREFIX}2`;
+const CACHE_NAME = `${CACHE_PREFIX}3`;
 const APP_SHELL = [
   './',
   './index.html',
+  './flop-matchups.js',
   './manifest.webmanifest',
   './icon.svg'
 ];

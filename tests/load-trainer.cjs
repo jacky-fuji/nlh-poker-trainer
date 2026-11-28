@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-// Capture rendered fields and buttons while executing the PWA's actual inline
+// Capture rendered fields and buttons while executing the PWA's actual
 // scripts. Layout, focus and browser storage behavior need a real browser.
 class Element {
   constructor(attributes = '') {
@@ -78,8 +78,10 @@ function randomFromSeed(seed) {
 }
 
 function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
-  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const markup = html.slice(0, html.indexOf('<script'));
+  const root = path.join(__dirname, '..');
+  const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+  const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const markup = html.replace(scripts, '');
   const elements = new Map();
   for (const tag of markup.matchAll(/<[\w-]+\s+([^<>]*?\bid="([^"]+)"[^<>]*)>/g)) {
     elements.set(tag[2], new Element(tag[1]));
@@ -105,8 +107,11 @@ function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
   const app = vm.createContext({document, localStorage, Math: math, navigator: {}, console});
   app.window = app;
   app.scrollTo = () => {};
-  for (const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
-    vm.runInContext(script[1], app, {filename: 'index.html'});
+  for (const [, attrs, body] of html.matchAll(scripts)) {
+    const src = attrs.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);
+    const filename = src ? src[2] : 'index.html';
+    const code = src ? readFileSync(path.join(root, filename), 'utf8') : body;
+    vm.runInContext(code, app, {filename});
   }
   return app;
 }

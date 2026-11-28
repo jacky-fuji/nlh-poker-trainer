@@ -7,9 +7,11 @@ Built for live low-stakes cash games (**$1/$3 and $2/$5**, 100BB effective stack
 ## Features
 
 - **RFI (Raise First In) trainer** — 6-max and 9-max. Choose an action after seeing your hand, the seats, posted blinds and action history. Choose the raise size in a second step. The 6-max small-blind drill asks whether to raise because the source groups folds and limps together.
+- **RFI deal selection** — Normal play deals two cards from a shuffled deck. Choose **全ハンドを一巡** to see every starting-hand class at every opening seat once in shuffled order, with fresh suits. A pass contains 845 questions at 6-max and 1,352 at 9-max. Each format tracks its own progress until the page is reloaded.
 - **Chart frequencies and feedback** — A single decision can match either branch of a published mix. For example, the 6-max button raises `87o` 22% of the time and folds 78%. The trainer shows those frequencies and accepts both actions. Steal break-even calculations use the actual blinds and the amount of new money risked.
 - **Inline range chart** — Under the feedback, a collapsible 13x13 range grid highlights exactly where your hand sits in the opening range for that position, without leaving the question screen.
-- **Flop drills** — Four call-or-fold exercises specify the other live hands, zero rake and a checkdown after calling. The trainer grades the decision using exact showdown equity, including split pots. You can explore raise sizes and all-ins separately. Four bet-sizing exercises grade the sizes that satisfy the stated betting plan.
+- **Flop drills** — 168 different boards support 456 questions across both table formats. There are 148 call/fold matchups. Four have their original price and 144 each offer three different bet sizes. On 48 of those matchups the price changes the correct action. Opponents' hands are given, everyone checks to showdown after a call, and rake is zero.
+- **Bet sizing** — 20 of the flop boards are sizing exercises. They cover a specified betting plan, the pot after one or two calls, the price offered to the last caller, the stack left behind, and turn SPR. All offered sizes satisfying the target are accepted. Each block of three flop questions contains two call/fold decisions and one sizing decision. Each type cycles through its boards before reusing one.
 - **Optional math hints** — Pot odds and break-even equity, showdown equity (EQT), and call EV each have three display settings. Show a value immediately, after answering (the default), or keep it hidden. Call EV is the expected gain or loss from calling relative to folding, in dollars and big blinds. Display preferences are saved on this device.
 - **Range viewer & editor** — Full 13x13 charts per position. Tap a cell to cycle its frequency (0% → 50% → 100%) and save your own adjustments; edits are reflected in the trainer.
 - **Learn tab** — Position concepts, live-game open sizing (at $1/$3 live, 2–2.5BB opens get called too often; 3BB+ is the practical standard), playing against limpers / isolation raises, and the postflop sizing framework (25% / 33% / 66% / 80% / 120% pot).
@@ -38,7 +40,7 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 ## PWA / offline
 
 - `manifest.webmanifest` — installable, standalone, portrait.
-- `sw.js` — cache-first service worker for the app shell (`index.html`, manifest, icon). All range data is embedded in `index.html`; the app makes **zero network requests** at runtime, so it works in airplane mode.
+- `sw.js` caches the app shell, including the offline matchup data in `flop-matchups.js`. RFI charts are embedded in `index.html`. Dealing and grading run on the device.
 - Scores and range edits last for the current session. Math-hint preferences use local storage.
 
 ## Running locally
@@ -62,10 +64,11 @@ Host the repository root on any static host (e.g. GitHub Pages: Settings → Pag
 
 ## Verification
 
-From the repository root, run the seeded drill tests and exact equity checks with Node.js. Both commands work offline without installing dependencies.
+From the repository root, run the seeded drill tests, reproduce the matchup bank and independently verify its equity with Node.js. These commands work offline without installing dependencies.
 
 ```sh
 node --test tests/*.test.cjs
+node scripts/generate-flop-matchups.cjs --check
 node scripts/verify-equity.cjs
 ```
 

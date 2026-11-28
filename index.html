@@ -59,6 +59,10 @@ p{margin:0 0 10px}
 /* setting rows */
 .setrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
 .setrow .lab{font-size:.8rem;font-weight:700;color:var(--muted);width:100%}
+.rfi-deal[hidden]{display:none}
+.rfi-deal label{font-size:.8rem;font-weight:700;color:var(--muted)}
+.rfi-deal select{min-height:44px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;
+  background:var(--surface);color:var(--ink);font:inherit}
 .seg{display:flex;flex:1;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);
   border-radius:10px;padding:9px 8px;font-weight:700;min-height:44px;font-size:.92rem}
@@ -324,6 +328,14 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <button data-s="25" aria-pressed="false">$2/$5</button>
       </div>
     </div>
+    <div class="setrow rfi-deal" id="rfiDealControls">
+      <label for="rfiDealMode">RFIの出題方式</label>
+      <select id="rfiDealMode">
+        <option value="random">通常の配札（52枚から2枚）</option>
+        <option value="cycle">全ハンドを一巡</option>
+      </select>
+      <span class="small" id="rfiCycleProgress" aria-live="polite" hidden></span>
+    </div>
     <p class="note" id="sizeNote"></p>
 
     <div class="tablebox">
@@ -518,6 +530,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
   </footer>
 </div>
 
+<script src="flop-matchups.js"></script>
 <script>
 "use strict";
 /* ================= Range data (source-based) =================
@@ -604,11 +617,12 @@ var FORMATS={
   "9max":{label:"9-max",positions:["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","SB","BB"]}
 };
 
-var state={format:"6max",mode:"rfi",stakes:"13",openSize:2.5,
+var state={format:"6max",mode:"rfi",rfiDealMode:"random",stakes:"13",openSize:2.5,
   rangePos:"CO",review:false};
 var custom={}; /* key format|pos|hand -> freq */
 var stats={total:0,correct:0,streak:0,best:0,byPos:{},misses:[]};
 var reviewQueue=[];
+var rfiCycles={};
 
 function getFreq(hk,pos){
   var key=state.format+"|"+pos+"|"+hk;
@@ -661,6 +675,85 @@ var FLOP_SPOTS=[
   explain:"JJは相手のTのペアを上回っています。相手がAやTで逆転する展開も含めてリバーまで数えると、このベットをコールするための取り分を確保できます。"}
 ];
 
+var FLOP_BET_SIZES=[25,33,66,80,120];
+var SIZE_TARGETS={
+  pot:{label:"ターン開始時のポット",unit:"BB"},
+  price:{label:"最後の相手のコールに必要なエクイティ",unit:"%"},
+  stack:{label:"ベット後に手元に残るスタック",unit:"BB"},
+  spr:{label:"ターン開始時のSPR（残り有効スタック÷ポット）",unit:""},
+  bet:{label:"ベット額",unit:"BB"}
+};
+
+function legalFlopBetSizes(spot){
+  return FLOP_BET_SIZES.filter(function(size){
+    var betBB=spot.potBB*size/100;
+    return betBB>=1 && betBB<=spot.stackBB;
+  });
+}
+function sizingValues(spot,size){
+  var bet=spot.potBB*size/100;
+  var pot=spot.potBB+(1+spot.streetActions.length)*bet;
+  var stack=spot.stackBB-bet;
+  return {bet:bet,pot:pot,stack:stack,price:100*bet/pot,spr:stack/pot};
+}
+function sizingPrompt(spot){
+  var goal=spot.goal, target=SIZE_TARGETS[goal.kind];
+  var seats=spot.streetActions.map(function(a){return a.pos;});
+  var premise=goal.context||"";
+  if(goal.kind==="price"){
+    var earlier=seats.slice(0,-1);
+    premise=(earlier.length?earlier.join("・")+"が先にコールし、":"あなたのベットを受けて、")+
+      seats[seats.length-1]+"が判断します。コール後は全員がリバーまでチェックし、レーキはゼロとします。";
+  }else if(goal.kind==="pot"||goal.kind==="spr"){
+    premise=seats.join("と")+"がコールし、レーキはゼロとします。";
+  }
+  return premise+target.label+"が"+goal.min+target.unit+"以上、"+goal.max+target.unit+"以下になるベットサイズは？";
+}
+function sizingExplanation(spot,size){
+  var v=sizingValues(spot,size), bet=Number(v.bet.toFixed(2)), pot=Number(v.pot.toFixed(2));
+  var stack=Number(v.stack.toFixed(2)), kind=spot.goal.kind;
+  var intro="ポット"+spot.potBB+"BBの"+size+"%は "+bet+"BB です。";
+  if(kind==="bet") return intro;
+  if(kind==="stack") return intro+"残りは "+spot.stackBB+" − "+bet+" ＝ "+stack+"BB です。";
+  var callers=spot.streetActions.length;
+  var calculation="全員のコール後のポットは "+spot.potBB+" ＋ "+(callers+1)+" × "+bet+" ＝ "+pot+"BB です。";
+  if(kind==="price") return intro+calculation+"最後の相手が必要とする取り分は "+bet+" ÷ "+pot+"、約"+Number(v.price.toFixed(2))+"%です。";
+  if(kind==="spr") return intro+calculation+"残り有効スタック "+stack+"BB を "+pot+"BB で割ると、SPRは約"+Number(v.spr.toFixed(2))+"です。";
+  return intro+calculation;
+}
+
+/* All opponents check to hero and cover hero's remaining stack. Percentage
+   choices are literal (33% = 0.33); only the feedback rounds a displayed ratio. */
+[
+  {board:["A♥","T♣","4♦"],hero:["A♣","J♠"],heroPos:"CO",checks:["BB"],potBB:10,stackBB:65,goal:{kind:"pot",min:22,max:24}},
+  {board:["Q♠","J♠","9♠"],hero:["K♠","T♠"],heroPos:"BTN",checks:["SB","MP"],potBB:20,stackBB:70,goal:{kind:"pot",min:65,max:70}},
+  {board:["8♣","6♦","2♥"],hero:["8♠","6♠"],heroPos:"BB",checks:["SB"],potBB:12,stackBB:60,goal:{kind:"pot",min:18,max:20}},
+  {board:["J♥","J♣","7♦"],hero:["J♦","A♠"],heroPos:"MP",checks:["BB","UTG"],potBB:25,stackBB:70,goal:{kind:"pot",min:105,max:120}},
+  {board:["K♦","T♦","3♣"],hero:["A♦","Q♦"],heroPos:"CO",checks:["BB"],potBB:18,stackBB:60,goal:{kind:"price",min:17,max:20}},
+  {board:["7♠","6♠","5♥"],hero:["8♥","8♦"],heroPos:"BTN",checks:["SB","CO"],potBB:15,stackBB:72,goal:{kind:"price",min:22,max:24}},
+  {board:["A♣","9♣","4♣"],hero:["K♣","J♣"],heroPos:"CO",checks:["BB","MP"],potBB:12,stackBB:50,goal:{kind:"price",min:25,max:27}},
+  {board:["T♥","7♦","2♠"],hero:["T♦","9♣"],heroPos:"MP",checks:["BB"],potBB:10,stackBB:45,goal:{kind:"price",min:30,max:32}},
+  {board:["4♥","4♠","K♣"],hero:["K♦","4♣"],heroPos:"BB",checks:["SB"],potBB:20,stackBB:45,goal:{kind:"stack",min:38,max:40}},
+  {board:["9♦","8♣","3♠"],hero:["J♣","T♣"],heroPos:"CO",checks:["BB","MP"],potBB:25,stackBB:50,goal:{kind:"stack",min:32,max:35}},
+  {board:["A♠","A♦","6♣"],hero:["A♥","Q♥"],heroPos:"BTN",checks:["BB"],potBB:15,stackBB:54,goal:{kind:"stack",min:49.5,max:51}},
+  {board:["K♥","9♥","5♣"],hero:["K♠","Q♣"],heroPos:"BTN",checks:["BB"],potBB:20,stackBB:70,goal:{kind:"spr",min:1,max:1.1}},
+  {board:["Q♦","8♦","4♠"],hero:["A♦","J♦"],heroPos:"MP",checks:["SB","BB"],potBB:15,stackBB:60,goal:{kind:"spr",min:1.8,max:2}},
+  {board:["T♣","T♦","3♥"],hero:["3♣","3♠"],heroPos:"BB",checks:["SB"],potBB:10,stackBB:40,goal:{kind:"spr",min:1.2,max:1.5}},
+  {board:["J♣","8♥","7♠"],hero:["9♦","T♠"],heroPos:"CO",checks:["BB","UTG"],potBB:15,stackBB:50,
+    goal:{kind:"bet",min:16,max:19,context:"ストレートでバリューを狙い、ポットを超える額を打つ方針です。"}},
+  {board:["6♦","5♣","2♦"],hero:["4♥","3♥"],heroPos:"MP",checks:["BB"],potBB:24,stackBB:24,goal:{kind:"bet",min:5,max:7}}
+].forEach(function(spec){
+  var spot={type:"size",street:"フロップ",board:spec.board,hero:spec.hero,heroPos:spec.heroPos,
+    potBB:spec.potBB,stackBB:spec.stackBB,goal:spec.goal,
+    streetActions:spec.checks.map(function(pos){return {pos:pos,action:"check"};})};
+  spot.q=sizingPrompt(spot);
+  spot.acceptedSizes=legalFlopBetSizes(spot).filter(function(size){
+    var value=sizingValues(spot,size)[spot.goal.kind];
+    return value>=spot.goal.min && value<=spot.goal.max;
+  });
+  FLOP_SPOTS.push(spot);
+});
+
 /* ================= Helpers ================= */
 function $(id){return document.getElementById(id);}
 function stakesSB(){ return state.stakes==="13"?1:2; }
@@ -682,10 +775,17 @@ function handKeyFromCards(c1,c2){
   var hi=RVAL[a.rank]>RVAL[b.rank]?a.rank:b.rank, lo=hi===a.rank?b.rank:a.rank;
   return hi+lo+(a.suit===b.suit?"s":"o");
 }
+function shuffleInPlace(items){
+  for(var i=items.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var temp=items[i]; items[i]=items[j]; items[j]=temp;
+  }
+  return items;
+}
 function drawCards(){
   var deck=[];
   for(var s=0;s<4;s++) for(var r=0;r<13;r++) deck.push(RANKS[r]+SUITS[s].s);
-  for(var k=deck.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var t=deck[k];deck[k]=deck[j];deck[j]=t; }
+  shuffleInPlace(deck);
   return [deck[0],deck[1]];
 }
 function premiseNoteText(){
@@ -762,10 +862,124 @@ function renderMathHints(){
   $("hintContext").textContent=note;
 }
 
+function rfiOpeners(){
+  return FORMATS[state.format].positions.filter(function(p){return p!=="BB";});
+}
+/* The hero's two cards and three flop cards form exactly one five-card hand. */
+function flopHandCategory(hole, board){
+  const cards=hole.concat(board);
+  const counts=new Map();
+  for(const card of cards){
+    const rank=RVAL[card[0]];
+    counts.set(rank,(counts.get(rank)||0)+1);
+  }
+  const ranks=Array.from(counts.keys()).sort((a,b)=>a-b);
+  const groups=Array.from(counts.values()).sort((a,b)=>b-a);
+  const flush=cards.every(card=>card[1]===cards[0][1]);
+  const straight=ranks.length===5 && (ranks[4]-ranks[0]===4 || (ranks[4]===14 && ranks[3]===5));
+  if(flush && straight) return 8;
+  if(groups[0]===4) return 7;
+  if(groups[0]===3 && groups[1]===2) return 6;
+  if(flush) return 5;
+  if(straight) return 4;
+  if(groups[0]===3) return 3;
+  if(groups[0]===2) return groups[1]===2?2:1;
+  return 0;
+}
+
+const FLOP_HAND_NAMES=["ハイカード","ワンペア","ツーペア","スリーカード","ストレート",
+  "フラッシュ","フルハウス","フォーカード","ストレートフラッシュ"];
+// Hero first, then the bettor and any caller in chronological postflop order.
+const HEADS_UP_SEATS=[["BTN","BB"],["CO","BB"],["MP","UTG"],["BB","SB"],
+  ["BTN","CO"],["CO","MP"],["MP","SB"],["UTG","BB"]];
+const THREE_WAY_SEATS=[["BTN","BB","CO"],["CO","SB","BB"],["MP","BB","UTG"],["BTN","UTG","MP"],
+  ["CO","BB","MP"],["BTN","SB","CO"],["UTG","SB","BB"],["MP","SB","BB"]];
+
+function pricedFlopSpots(matchup, dealNumber){
+  const multiway=matchup.opponents.length===2;
+  const layouts=multiway?THREE_WAY_SEATS:HEADS_UP_SEATS;
+  const [heroPos,...actors]=layouts[dealNumber%layouts.length];
+  const potBB=Math.floor(dealNumber/layouts.length)%2===0?12:24;
+  const stackBB=[76,80,84,88][Math.floor(dealNumber/2)%4];
+  const opponents={};
+  const heroRank=FLOP_HAND_NAMES[flopHandCategory(matchup.hero,matchup.board)];
+  const descriptions=["あなたは"+heroRank];
+  actors.forEach(function(seat,i){
+    const hole=matchup.opponents[i];
+    opponents[seat]=hole;
+    descriptions.push(seat+"は"+FLOP_HAND_NAMES[flopHandCategory(hole,matchup.board)]);
+  });
+  const showdown={opponents,wins:matchup.wins,ties2:matchup.ties2,ties3:matchup.ties3,runouts:matchup.runouts};
+  const explain="フロップでは"+descriptions.join("、")+"です。"+
+    (multiway?"先にコールした"+actors[1]+"のチップもポットに含め、両方の相手に対するリバーでの取り分を使います。":
+      "コールの判断には、ターン・リバーでの逆転や引き分けを含めた最終的な取り分を使います。");
+  return [potBB/4,2*potBB/3,3*potBB/2].map(function(amountBB){
+    const streetActions=actors.map((pos,i)=>({pos,action:i===0?"bet":"call",amountBB}));
+    return {type:"act",street:"フロップ",board:matchup.board,hero:matchup.hero,heroPos,potBB,stackBB,
+      streetActions,showdown,explain};
+  });
+}
+
+/* Draw each choice once per shuffle. At a cycle boundary, keep the last
+   choice from also being the first item in the next shuffle. */
+function makeCycleDraw(choices){
+  let remaining=[], last;
+  return function(){
+    if(!remaining.length){
+      remaining=shuffleInPlace(choices.slice());
+      const end=remaining.length-1;
+      if(end>0 && remaining[end]===last){
+        const other=Math.floor(Math.random()*end);
+        [remaining[end],remaining[other]]=[remaining[other],remaining[end]];
+      }
+    }
+    last=remaining.pop();
+    return last;
+  };
+}
+
+const actionDraws=FLOP_SPOTS.filter(spot=>spot.type==="act").map(spot=>makeCycleDraw([spot]));
+const drawSizingSpot=makeCycleDraw(FLOP_SPOTS.filter(spot=>spot.type==="size"));
+const hasFlopMatchups=typeof FLOP_MATCHUPS!=="undefined";
+if(hasFlopMatchups){
+  const dealCounts={1:0,2:0};
+  FLOP_MATCHUPS.forEach(function(matchup){
+    const variants=pricedFlopSpots(matchup,dealCounts[matchup.opponents.length]++);
+    FLOP_SPOTS.push(...variants);
+    actionDraws.push(makeCycleDraw(variants));
+  });
+}
+const drawActionGroup=makeCycleDraw(actionDraws);
+let flopKinds=[];
+function drawFlopSpot(){
+  if(!flopKinds.length) flopKinds=shuffleInPlace(["act","act","size"]);
+  if(flopKinds.pop()==="size") return drawSizingSpot();
+  const drawPrice=drawActionGroup();
+  return drawPrice();
+}
+
 function pickPosition(){
-  var pos=FORMATS[state.format].positions;
-  var openers=pos.filter(function(p){return p!=="BB";});
+  var openers=rfiOpeners();
   return openers[Math.floor(Math.random()*openers.length)];
+}
+function nextRfiQuestion(){
+  if(state.rfiDealMode!=="cycle"){
+    var pos=pickPosition(), cards=drawCards();
+    return {mode:"rfi",heroPos:pos,cards:cards,hk:handKeyFromCards(cards[0],cards[1])};
+  }
+  var cycle=rfiCycles[state.format];
+  if(!cycle){
+    var spots=[];
+    rfiOpeners().forEach(function(seat){
+      ALL_HANDS.forEach(function(hk){spots.push({pos:seat,hk:hk});});
+    });
+    cycle={draw:makeCycleDraw(spots),step:0,total:spots.length};
+    rfiCycles[state.format]=cycle;
+  }
+  var spot=cycle.draw();
+  cycle.step=cycle.step%cycle.total+1;
+  return {mode:"rfi",heroPos:spot.pos,hk:spot.hk,cards:dealHandClass(spot.hk),
+    cycleStep:cycle.step,cycleTotal:cycle.total};
 }
 function newQuestion(){
   answered=false;
@@ -783,11 +997,10 @@ function newQuestion(){
   }else{
     state.review=false;
     if(mode==="flop"){
-      var spot=FLOP_SPOTS[Math.floor(Math.random()*FLOP_SPOTS.length)];
-      cur={mode:"flop",spot:spot,heroPos:"BTN",hk:handKeyFromCards(spot.hero[0],spot.hero[1]),cards:spot.hero.slice()};
+      var spot=drawFlopSpot();
+      cur={mode:"flop",spot:spot,heroPos:spot.heroPos||"BTN",hk:handKeyFromCards(spot.hero[0],spot.hero[1]),cards:spot.hero.slice()};
     }else{
-      var hp=pickPosition(), cds=drawCards();
-      cur={mode:"rfi",heroPos:hp,cards:cds,hk:handKeyFromCards(cds[0],cds[1])};
+      cur=nextRfiQuestion();
     }
   }
   cur.stacks=genStacks();
@@ -810,7 +1023,7 @@ function flopCurrentPot(spot){
   return totalBB*stakesBB();
 }
 function flopCallAmount(spot){
-  /* In these templates BTN faces one opening bet and has yet to act.
+  /* In these templates the hero faces one opening bet and has yet to act.
      A caller adds to the pot at the same price. */
   var bet=streetActions(spot).find(function(a){return a.action==="bet";});
   return bet?bet.amountBB*stakesBB():0;
@@ -827,8 +1040,8 @@ function genStacks(){
   }
   var heroStack=cur.spot.stackBB;
   var flopSeats=streetActions(cur.spot).map(function(a){return a.pos;});
-  /* These are chips behind at BTN's decision. Everyone who saw the
-     flop covers BTN, so the opening SPR also holds for every opponent. */
+  /* These are chips behind at the hero's decision. Everyone who saw the
+     flop covers the hero, so the opening SPR also holds for every opponent. */
   pos.forEach(function(p){
     if(p===cur.heroPos) st[p]=heroStack;
     else if(flopSeats.includes(p)) st[p]=heroStack+Math.floor(Math.random()*61);
@@ -849,7 +1062,7 @@ function seatState(p){
   var pos=FORMATS[state.format].positions;
   if(p===cur.heroPos) return {cls:"hero",status:"あなたの番"};
   if(cur.mode==="flop"){
-    /* Every seat that acts before the hero (BTN) on this street has a
+    /* Every seat that acts before the hero on this street has a
        determined action in streetActions; seats not listed folded
        preflop. No seat is ever left as a vague "still in". */
     var act=null;
@@ -917,17 +1130,28 @@ function renderActionHistory(){
 }
 function renderQuestion(){
   var meta=[], spot=cur.spot;
-  $("sizeNote").textContent=cur.mode==="flop"?"ベットを受けた場面ではコールとフォールドを比較します。サイズ問題では、指定された方針に合うベット額を選びます。":premiseNoteText();
+  $("rfiDealControls").hidden=cur.mode!=="rfi";
+  $("rfiDealMode").value=state.rfiDealMode;
+  var progress=$("rfiCycleProgress");
+  progress.hidden=!cur.cycleStep;
+  progress.textContent=cur.cycleStep?"各席169種類・"+cur.cycleStep+" / "+cur.cycleTotal+" 問目（再読み込みでリセット）":"";
   if(cur.mode==="flop"&&spot){
+    var note=spot.type==="size"
+      ?"指定した条件に合うサイズを選びます。33%はポットの0.33倍、66%は0.66倍として計算し、チップ単位には丸めません。"
+      :"ベットを受けた場面でコールとフォールドを比べます。同じ対戦でも、ベット額が変わると答えが変わることがあります。";
+    if(!hasFlopMatchups) note+=" 追加の問題を読み込めませんでした。再読み込みすると再取得できます。";
+    $("sizeNote").textContent=note;
     var cp=flopCurrentPot(spot), callAmt=flopCallAmount(spot), rem=flopRemaining(spot);
     var spr=(spot.stackBB/spot.potBB).toFixed(1);
     meta.push("ストリート："+spot.street);
+    meta.push("あなた："+cur.heroPos);
     meta.push("残り："+(rem===2?"ヘッズアップ":rem+"人（マルチウェイ）"));
     meta.push("有効スタック："+spot.stackBB+"BB");
-    meta.push("ポット：$"+cp+(callAmt?" ／ コール額：$"+callAmt:""));
+    meta.push("ポット：$"+cp+(callAmt?" ／ コール額：$"+callAmt:"（"+spot.potBB+"BB）"));
     meta.push("フロップ開始時SPR："+spr);
     meta.push(stakesLabel()+" キャッシュ");
   }else{
+    $("sizeNote").textContent=premiseNoteText();
     meta.push("プリフロップ");
     meta.push(cur.heroPos==="UTG"?"最初のアクション":"前の席は全員フォールド");
     meta.push("あなた："+cur.heroPos);
@@ -950,7 +1174,7 @@ function renderQuestion(){
   }
   var cards=cur.cards;
   if(!cards){ /* review item without stored cards: synthesize display from hk */
-    cards=synthCards(cur.hk);
+    cards=dealHandClass(cur.hk);
     cur.cards=cards;
   }
   $("heroCards").innerHTML=cards.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
@@ -964,8 +1188,9 @@ function renderQuestion(){
   $("raiseHint").style.display="none";
   if(cur.mode==="flop"&&spot&&spot.type==="size"){
     $("qText").textContent=spot.q;
-    ar.style.display="none"; sr.style.display="grid"; sr.style.gridTemplateColumns="";
-    [25,33,66,80,120].forEach(function(z){
+    var choices=legalFlopBetSizes(spot);
+    ar.style.display="none"; sr.style.display="grid"; sr.style.gridTemplateColumns="repeat("+choices.length+",1fr)";
+    choices.forEach(function(z){
       var b=document.createElement("button");
       b.innerHTML=z+'%<span class="sub">'+(z===25?"最小":z===33?"小":z===66?"標準強":z===80?"大":"オーバー")+"</span>";
       b.onclick=function(){answerSize(z);};
@@ -998,10 +1223,14 @@ function renderQuestion(){
     bindActions();
   }
 }
-function synthCards(hk){
-  if(hk.length===2) return [hk[0]+"♠",hk[1]+"♥"];
-  if(hk[2]==="s") return [hk[0]+"♠",hk[1]+"♠"];
-  return [hk[0]+"♠",hk[1]+"♦"];
+function dealHandClass(hk){
+  var first=Math.floor(Math.random()*SUITS.length), second=first;
+  if(hk[2]!=="s"){
+    // Choose uniformly from the three other suits (including pocket pairs).
+    second=(first+1+Math.floor(Math.random()*(SUITS.length-1)))%SUITS.length;
+  }
+  var cards=[hk[0]+SUITS[first].s,hk[1]+SUITS[second].s];
+  return Math.random()<0.5?cards:cards.reverse();
 }
 function bindActions(){
   var btns=$("actionRow").querySelectorAll("button");
@@ -1215,7 +1444,7 @@ function answerSize(z){
   $("freqList").innerHTML='<div class="freqrow"><span class="fname">条件に合うサイズ</span><strong class="num">'+sizes+'</strong></div>'+
     '<div class="freqrow picked nomark"><span class="fname">あなたの選択</span><strong class="num">'+z+'%</strong></div>';
   var v=$("verdict"); v.className="verdict "+j.cls; v.textContent=j.mark;
-  $("explain").textContent=spot.explain; $("explainSub").textContent="";
+  $("explain").textContent=spot.goal?sizingExplanation(spot,z):spot.explain; $("explainSub").textContent="";
   renderMathHints();
   $("feedback").className="feedback show";
   $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -1334,7 +1563,17 @@ function segSet(id,attr,val){
 }
 segWire("segFormat","data-f",function(v){ state.format=v; state.review=false; newQuestion(); renderRange(); });
 segWire("segMode","data-m",function(v){ state.mode=v; state.review=false; newQuestion(); });
-segWire("segStakes","data-s",function(v){ state.stakes=v; state.review=false; newQuestion(); renderRange(); });
+segWire("segStakes","data-s",function(v){
+  state.stakes=v; state.review=false;
+  if(cur.cycleStep&&!answered) renderQuestion(); else newQuestion();
+  renderRange();
+});
+$("rfiDealMode").onchange=function(){
+  if(this.value===state.rfiDealMode) return;
+  state.rfiDealMode=this.value;
+  state.review=false;
+  newQuestion();
+};
 $("nextBtn").onclick=function(){ newQuestion(); window.scrollTo({top:0,behavior:"smooth"}); };
 $("rangeToggle").onclick=function(){
   var box=$("inlineRange"), open=box.hasAttribute("hidden");

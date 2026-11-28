@@ -18,20 +18,20 @@ function setTiming(app, control, value) {
 }
 
 function dealFlop(app, findSpot) {
-  const index = app.FLOP_SPOTS.findIndex(findSpot);
-  assert.ok(index >= 0, 'test spot exists');
-  const random = app.Math.random;
-  // Select a known template for the next question, then resume seeded draws.
-  app.Math.random = () => {
-    app.Math.random = random;
-    return (index + 0.5) / app.FLOP_SPOTS.length;
-  };
-  app.state.mode = 'flop';
-  app.newQuestion();
-  assert.equal(app.cur.spot, app.FLOP_SPOTS[index]);
+  const spot = app.FLOP_SPOTS.find(findSpot);
+  assert.ok(spot, 'test spot exists');
+  const draw = app.drawFlopSpot;
+  try {
+    app.drawFlopSpot = () => spot;
+    app.state.mode = 'flop';
+    app.newQuestion();
+    assert.equal(app.cur.spot, spot);
+  } finally {
+    app.drawFlopSpot = draw;
+  }
 }
 
-const multiway = spot => spot.hero.join(' ') === 'K♦ Q♦';
+const multiway = spot => spot.hero.join('') === 'K♦Q♦' && spot.board.join('') === 'A♦9♣3♠';
 
 function checkVisibility(app, choices, answered) {
   for (const [i, hint] of hints.entries()) {
