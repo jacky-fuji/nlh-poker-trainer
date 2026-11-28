@@ -2,6 +2,7 @@
    practice bank is on this device. navigator.onLine cannot tell us that. */
 (function () {
   'use strict';
+  const RELEASE = 6;
   const status = document.getElementById('offlineStatus');
   const retry = document.getElementById('offlineRetry');
   const messages = {
@@ -51,9 +52,9 @@
       channel.port1.onmessage = event => {
         clearTimeout(timer);
         channel.port1.close();
-        resolve(event.data?.release === 5 && event.data.ready === true);
+        resolve(event.data?.release === RELEASE && event.data.ready === true);
       };
-      worker.postMessage({type: 'nlh-offline-status', repair}, [channel.port2]);
+      worker.postMessage({type: 'nlh-offline-status', release: RELEASE, repair}, [channel.port2]);
     });
   }
 
@@ -72,8 +73,8 @@
         && typeof STACK_DRILLS !== 'undefined' && typeof ComparisonPractice !== 'undefined';
       if (ready && !completePage) {
         // A script on this open page may have failed before the worker
-        // cached a complete copy. Preserve any ongoing scored session.
-        const hasWork = window.stats?.total || Object.keys(window.custom || {}).length;
+        // cached a complete copy. Preserve feedback and edits on this page.
+        const hasWork = window.statsChangedThisPage || Object.keys(window.custom || {}).length;
         if (repairRequested && workers.controller && !hasWork) {
           repairRequested = false;
           location.reload();

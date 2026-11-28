@@ -17,7 +17,7 @@ The trainer measures chips in big blinds (BB). It uses a 0.5BB small blind and a
 - **Optional math hints** — Pot odds and break-even equity, showdown equity (EQT), and call EV each have three display settings. Show a value immediately, after answering (the default), or keep it hidden. Call EV is the expected gain or loss in BB from calling relative to folding. Display preferences are saved on this device.
 - **Range viewer & editor** — Full 13x13 charts per position. Tap a cell to cycle its frequency (0% → 50% → 100%) and save your own adjustments; edits are reflected in the trainer.
 - **Learn tab** — Position concepts, live-game open sizing (at $1/$3 live, 2–2.5BB opens get called too often; 3BB+ is the practical standard), playing against limpers / isolation raises, and the postflop sizing framework (25% / 33% / 66% / 80% / 120% pot).
-- **Score tracking** — The **成績** tab shows answers, accuracy, the current and longest correct streak, per-position results and RFI mistake review for the current session.
+- **Score tracking** — The **成績** tab shows cumulative answers, accuracy, the current and longest correct streak, per-position results and recent RFI mistakes. It saves each graded answer to local storage and restores scores on reopen. **成績をリセット** clears the saved scores and mistakes after confirmation.
 
 ## Data sources & assumptions
 
@@ -43,7 +43,7 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
 - **Before flying**, install or add the app to the home screen, open it from that icon while connected, and wait for **オフライン準備完了** in the header. You can close the app and launch it from that icon in airplane mode. If preparation fails, reconnect and use **再試行**.
 - The service worker saves the UI, icons and every exercise bank together. It confirms that all files are present before the readiness message appears. A failed update leaves the previous installation available. Dealing, grading and hints run on the device.
-- Scores and range edits last for the current session. Math-hint preferences use local storage.
+- Scores and math-hint preferences live in the browser's local storage and work offline. Range edits last for the current session.
 
 ## Running locally
 
@@ -77,7 +77,7 @@ node scripts/verify-position-solutions.cjs
 
 The tests exercise the app's answer handlers and compare showdown equities and strategies to independent calculations. To reproduce the position data, use `python3 scripts/generate-position-solutions.py --check` with NumPy and SciPy.
 
-With Playwright and Chromium available, run `node scripts/verify-mobile-layout.cjs` to check portrait layouts and keyboard access. Run `node scripts/verify-pwa.cjs` to check offline preparation, upgrades and a cold launch. On Linux, add `--installed` to test both fresh and upgraded installations in standalone windows with the server stopped.
+With Playwright and Chromium available, run `node scripts/verify-mobile-layout.cjs` to check portrait layouts and keyboard access. Run `node scripts/verify-pwa.cjs` to check offline preparation, upgrades, a cold launch and recovery of saved scores. On Linux, add `--installed` to test both fresh and upgraded installations in standalone windows with the server stopped.
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 
@@ -86,7 +86,6 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 MVP. Known limitations and next steps:
 
 - Heads-up preflop and vs-open drills with sourced frequencies.
-- Persistent (cross-session) score storage.
 - Turn/river drills with the same action-history rigor as the flop module.
 
 ## Disclaimer

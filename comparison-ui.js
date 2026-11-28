@@ -202,10 +202,11 @@ var ComparisonPractice = (function(){
     if(answered || !current || !choices().some(c=>c.id===id)) return;
     cur.picked=id;
     answered=true;
-    recordResult(score(id),theme==="position"?"比較 "+current.heroPos:"スタック");
-    render();
-    if($("compareVerdict").focus) $("compareVerdict").focus({preventScroll:true});
-    $("compareOutcome").scrollIntoView({block:"nearest"});
+    recordResult(score(id),theme==="position"?"比較 "+current.heroPos:"スタック", () => {
+      render();
+      $("compareVerdict").focus?.({preventScroll:true});
+      $("compareOutcome").scrollIntoView({block:"nearest"});
+    });
   }
   function percent(value){ return Number((value*100).toFixed(2))+"%"; }
   function bbEv(value){

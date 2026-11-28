@@ -269,6 +269,7 @@ async function keyboardAccess(page) {
   assert.ok(!await page.locator('#sbTotal').isVisible(), 'score hidden on practice screen');
   assert.equal(await page.locator('#segStakes button:visible').count(), 0, 'stake selector absent');
   await activate('#actionRow [data-a="fold"], #actionRow [data-a="nonraise"]', 'Space');
+  await page.locator('#feedback.show #verdict').waitFor();
   await activate('#tab-stats');
   assert.equal(await page.locator('#view-stats #sbTotal').innerText(), String(Number(before) + 1));
   await activate('#tab-train');
@@ -278,7 +279,7 @@ async function keyboardAccess(page) {
   assert.ok(await page.locator('#compareRangesText').isVisible(), 'both ranges accessible');
   await activate('#compareRanges > summary');
   await activate('#compareActions button', 'Space');
-  assert.ok(await page.locator('#compareVerdict').isVisible());
+  await page.locator('#compareVerdict').waitFor();
 }
 
 async function run() {

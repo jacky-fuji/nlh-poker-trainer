@@ -117,9 +117,15 @@ At 320×568, 375×667 and 390×844 CSS pixels, the table and mode selectors shar
 
 ### Offline launch and updates
 
-Use `node scripts/verify-pwa.cjs` with Playwright, Chromium and Git history containing `58e6257` (v3) and `69be404` (v4). It serves the app under the GitHub Pages project path with a real service worker and persistent browser profiles. Each older version remains playable after an interrupted update. A successful retry installs the complete v5 shell at the same manifest ID. The test then clears the HTTP cache, shuts down the server and browser, reopens offline and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL.
+Use `node scripts/verify-pwa.cjs` with Playwright, Chromium and Git history containing `58e6257` (v3), `69be404` (v4) and `1c986cf` (v5). It serves the app under the GitHub Pages project path with a real service worker and persistent browser profiles. Each older version remains playable after an interrupted update. A successful retry installs the complete v6 shell at the same manifest ID. The test then clears the HTTP cache, shuts down the server and browser, reopens offline and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL.
 
-Run `node scripts/verify-pwa.cjs --installed` on Linux to include OS installation. Chromium 156 cold-launched both a fresh v5 installation and a v4 installation upgraded in place. Each opened in standalone display mode with networking disabled and the server unavailable. Both comparison themes scored answers. The harness also verifies that retrying a failed download preserves the current session's score and edited range.
+Run `node scripts/verify-pwa.cjs --installed` on Linux to include OS installation. Chromium 156 cold-launches both a fresh v6 installation and a v5 installation upgraded in place. Each runs in standalone display mode with networking disabled and the server unavailable. Both comparison themes score answers. The harness also verifies that retrying a failed download preserves work on the current page.
+
+### Saved scores
+
+The unit tests reopen the trainer with the same local storage and compare totals, accuracy, streaks, position rows and the most recent RFI mistakes. They cover malformed scores, blocked storage, retrying after a failed write and clearing scores independently of hint settings.
+
+The Chromium checks save two answers from separate tabs, reload, and compare the scores and the exact RFI cards available for review. With `--installed`, the same profile opens those saved scores in the standalone PWA after shutting down the browser and server. Confirming a reset clears the saved counts and history.
 
 ## Remaining training questions
 

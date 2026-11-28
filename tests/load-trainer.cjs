@@ -77,7 +77,7 @@ function randomFromSeed(seed) {
   };
 }
 
-function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
+function loadTrainer({seed = 20261128, storage = new Map(), confirm = () => true} = {}) {
   const root = path.join(__dirname, '..');
   const html = readFileSync(path.join(root, 'index.html'), 'utf8');
   const scripts = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
@@ -100,12 +100,14 @@ function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
   };
   const localStorage = {
     getItem: key => storage.get(key) ?? null,
-    setItem: (key, value) => storage.set(key, String(value))
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
   };
   const math = Object.create(Math);
   math.random = randomFromSeed(seed);
-  const app = vm.createContext({document, localStorage, Math: math, navigator: {}, console});
+  const app = vm.createContext({document, localStorage, Math: math, navigator: {}, console, confirm});
   app.window = app;
+  app.addEventListener = () => {};
   app.scrollTo = () => {};
   for (const [, attrs, body] of html.matchAll(scripts)) {
     const src = attrs.match(/\bsrc\s*=\s*(["'])(.*?)\1/i);

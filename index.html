@@ -634,14 +634,14 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 
   <!-- ============ STATS ============ -->
   <section class="view" id="view-stats">
-    <h2>成績（このセッション）</h2>
+    <h2>成績</h2>
     <div class="scorebar" aria-label="現在の成績">
       <div class="score"><b class="num" id="sbTotal">0</b><span>回答数</span></div>
       <div class="score"><b class="num" id="sbAcc">—</b><span>正答率</span></div>
       <div class="score"><b class="num" id="sbStreak">0</b><span>連続正解</span></div>
       <div class="score"><b class="num" id="sbBest">0</b><span>最多連続正解</span></div>
     </div>
-    <p class="small">成績はこの端末のこのセッション内だけに保持されます（サーバー送信なし）。</p>
+    <p class="small" id="statsStorageNote" role="status">成績はこの端末のブラウザーに保存されます。</p>
     <div id="posStats"></div>
     <h3 style="margin-top:18px">間違えたRFIハンド</h3>
     <div id="missList"><p class="small">RFIのミスはまだありません。</p></div>
@@ -750,7 +750,16 @@ var FORMATS={
 var state={format:"6max",mode:"rfi",rfiDealMode:"random",openSize:2.5,
   rangePos:"CO",review:false};
 var custom={}; /* key format|pos|hand -> freq */
-var stats={total:0,correct:0,streak:0,best:0,byPos:{},misses:[]};
+const STATS_STORAGE_KEY = "nlh-poker-trainer.stats.v1";
+const MAX_RFI_MISSES = 30;
+const STATS_POSITIONS = new Set([
+  ...Object.values(FORMATS).flatMap(format => format.positions.filter(pos => pos !== "BB")),
+  "フロップ", "比較 BTN", "比較 BB", "スタック"
+]);
+let statsStorageAvailable = true;
+const pendingStats = [];
+var statsChangedThisPage = false;
+var stats = readSavedStats() || emptyStats();
 var reviewQueue=[];
 var rfiCycles={};
 
@@ -1501,13 +1510,118 @@ function showFeedback(picked,freqs,verdictObj,explain,sub){
   renderMathHints();
   revealFeedback();
 }
-function recordResult(ok,posKey){
-  stats.total++;
-  if(ok){ stats.correct++; stats.streak++; if(stats.streak>stats.best)stats.best=stats.streak; }
-  else stats.streak=0;
-  if(!stats.byPos[posKey]) stats.byPos[posKey]={t:0,c:0};
-  stats.byPos[posKey].t++; if(ok)stats.byPos[posKey].c++;
-  renderScore(); renderStats();
+function emptyStats() {
+  return {total: 0, correct: 0, streak: 0, best: 0, byPos: {}, misses: []};
+}
+
+function validSavedMiss(miss) {
+  if (!miss || typeof miss.format !== "string" || !Object.hasOwn(FORMATS, miss.format) || miss.pos === "BB" ||
+      !FORMATS[miss.format].positions.includes(miss.pos)) return false;
+  const cards = miss.cards;
+  return Number.isFinite(miss.raiseFreq) && miss.raiseFreq >= 0 && miss.raiseFreq <= 1 &&
+    Array.isArray(cards) && cards.length === 2 && cards[0] !== cards[1] &&
+    cards.every(card => typeof card === "string" && card.length === 2 &&
+      RANKS.includes(card[0]) && SUITS.some(suit => suit.s === card[1])) &&
+    handKeyFromCards(cards[0], cards[1]) === miss.hk;
+}
+
+function validCount(count) {
+  return Number.isSafeInteger(count) && count >= 0;
+}
+
+function readSavedStats() {
+  let stored;
+  try {
+    stored = localStorage.getItem(STATS_STORAGE_KEY);
+    statsStorageAvailable = true;
+  } catch {
+    statsStorageAvailable = false;
+    return null;
+  }
+  let saved;
+  try {
+    saved = JSON.parse(stored);
+  } catch {
+    return emptyStats();
+  }
+  if (!saved) return emptyStats();
+  const {total, correct, streak, best} = saved;
+  if (![total, correct, streak, best].every(validCount) ||
+      correct > total || best > correct || streak > best) return emptyStats();
+
+  const byPos = {};
+  for (const pos of STATS_POSITIONS) {
+    const row = saved.byPos?.[pos];
+    if (!row) continue;
+    const {t, c} = row;
+    if (validCount(t) && validCount(c) && c <= t && t <= total && c <= correct) byPos[pos] = {t, c};
+  }
+  const misses = Array.isArray(saved.misses) ? saved.misses.filter(validSavedMiss).slice(0, MAX_RFI_MISSES)
+    .map(({hk, pos, cards, format, raiseFreq}) => ({hk, pos, cards, mode: "rfi", format, raiseFreq})) : [];
+  return {total, correct, streak, best, byPos, misses};
+}
+
+function applyStatsChange(score, change) {
+  if (change === null) return emptyStats();
+  const {ok, pos, miss} = change;
+  score.total++;
+  score.correct += Number(ok);
+  score.streak = ok ? score.streak + 1 : 0;
+  score.best = Math.max(score.best, score.streak);
+  const row = score.byPos[pos] ??= {t: 0, c: 0};
+  row.t++;
+  row.c += Number(ok);
+  if (miss) {
+    score.misses.unshift(miss);
+    if (score.misses.length > MAX_RFI_MISSES) score.misses.pop();
+  }
+  return score;
+}
+
+function updateStats(change, onDone) {
+  statsChangedThisPage = true;
+  function commit() {
+    if (change === null) pendingStats.length = 0;
+    pendingStats.push(change);
+    const saved = readSavedStats();
+    if (saved) {
+      stats = pendingStats.reduce(applyStatsChange, saved);
+      try {
+        if (stats.total) localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+        else localStorage.removeItem(STATS_STORAGE_KEY);
+        pendingStats.length = 0;
+      } catch {
+        // Keep the unsaved changes in memory and retry on the next answer.
+      }
+    } else {
+      stats = applyStatsChange(stats, change);
+    }
+    renderScore();
+    renderStats();
+    onDone?.();
+  }
+
+  // Tabs on the same origin can share the same scores, including an installed PWA.
+  // Serialize the read and write so two answers cannot replace one another.
+  if (!navigator.locks?.request) {
+    commit();
+    return;
+  }
+  let acquired = false;
+  navigator.locks.request(STATS_STORAGE_KEY, () => {
+    acquired = true;
+    commit();
+  }).catch(error => {
+    if (acquired) throw error;
+    commit();
+  });
+}
+
+function recordResult(ok, pos, showResult, miss = null) {
+  const question = cur;
+  updateStats({ok, pos, miss}, () => {
+    if (cur === question) showResult();
+  });
 }
 function positionsBehind(pos){
   var ps=FORMATS[state.format].positions;
@@ -1575,50 +1689,54 @@ function answer(a,sizeVal){
   var freqs=freqsForCurrent(), j=judge(a,freqs);
   var edited=custom.hasOwnProperty(state.format+"|"+cur.heroPos+"|"+cur.hk);
   var sub="出典："+srcLabel()+" "+cur.heroPos+" RFI（100BB）"+(edited?" ※このハンドはセル編集で出典値から変更されています":"");
-  if(!j.ok){
-    stats.misses.unshift({hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi",
-      format:state.format,raiseFreq:freqs.raise});
-    if(stats.misses.length>30)stats.misses.pop();
-  }
-  recordResult(j.ok,cur.heroPos);
-  showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub);
+  const miss = j.ok ? null : {hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi",
+    format:state.format,raiseFreq:freqs.raise};
+  recordResult(j.ok, cur.heroPos, () => showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub), miss);
 }
 function flopAnswer(a){
   var spot=cur.spot, metrics=flopCallMetrics(spot);
   var v=$("verdict");
-  if(metrics && metrics.ev!==null){
-    var tied=Math.abs(metrics.ev)<=Number.EPSILON*metrics.finalPot;
-    var best=metrics.ev>0?"call":"fold";
-    var ok=tied || a===best;
+  function showResult() {
+    $("explain").textContent=spot.explain;
+    $("explainSub").textContent=spot.sub||"";
+    renderMathHints();
+    revealFeedback();
+  }
+  if(!metrics || metrics.ev===null){
+    v.className="verdict";
+    v.textContent="モデルの入力が足りないため採点対象外です。";
+    $("freqList").textContent="";
+    showResult();
+    return;
+  }
+  var tied=Math.abs(metrics.ev)<=Number.EPSILON*metrics.finalPot;
+  var best=metrics.ev>0?"call":"fold";
+  var ok=tied || a===best;
+  recordResult(ok, "フロップ", () => {
     v.className="verdict "+(ok?"good":"bad");
     v.textContent=ok?"◎ 正解":"× ミス";
     var result=tied?"両方の期待値が同じです。":"この二択では"+ACTION_JP[best]+"の期待値が高くなります。";
     $("freqList").textContent=result+"あなたは"+ACTION_JP[a]+"を選びました。";
-    recordResult(ok,"フロップ");
-  }else{
-    v.className="verdict";
-    v.textContent="モデルの入力が足りないため採点対象外です。";
-    $("freqList").textContent="";
-  }
-  $("explain").textContent=spot.explain;
-  $("explainSub").textContent=spot.sub||"";
-  renderMathHints();
-  revealFeedback();
+    showResult();
+  });
 }
 function answerSize(z){
   if(answered) return; answered=true;
   var btns=$("sizeRow").querySelectorAll("button");
   btns.forEach(function(b){b.disabled=true;});
   var spot=cur.spot, ok=spot.acceptedSizes.includes(z);
-  var j=ok?{cls:"good",mark:"◎ 正解",ok:true}:{cls:"bad",mark:"× 条件に合わないサイズ",ok:false};
-  var sizes=spot.acceptedSizes.map(function(size){return size+"%";}).join("・");
-  $("freqList").innerHTML='<div class="freqrow"><span class="fname">条件に合うサイズ</span><strong class="num">'+sizes+'</strong></div>'+
-    '<div class="freqrow picked nomark"><span class="fname">あなたの選択</span><strong class="num">'+z+'%</strong></div>';
-  var v=$("verdict"); v.className="verdict "+j.cls; v.textContent=j.mark;
-  $("explain").textContent=spot.goal?sizingExplanation(spot,z):spot.explain; $("explainSub").textContent="";
-  renderMathHints();
-  revealFeedback();
-  recordResult(j.ok,"フロップ");
+  recordResult(ok, "フロップ", () => {
+    const sizes = spot.acceptedSizes.map(size => size+"%").join("・");
+    $("freqList").innerHTML='<div class="freqrow"><span class="fname">条件に合うサイズ</span><strong class="num">'+sizes+'</strong></div>'+
+      '<div class="freqrow picked nomark"><span class="fname">あなたの選択</span><strong class="num">'+z+'%</strong></div>';
+    const v = $("verdict");
+    v.className="verdict "+(ok?"good":"bad");
+    v.textContent=ok?"◎ 正解":"× 条件に合わないサイズ";
+    $("explain").textContent=spot.goal?sizingExplanation(spot,z):spot.explain;
+    $("explainSub").textContent="";
+    renderMathHints();
+    revealFeedback();
+  });
 }
 
 /* ================= Range viewer ================= */
@@ -1687,6 +1805,14 @@ function renderScore(){
   $("sbBest").textContent=stats.best;
 }
 function renderStats(){
+  const note = $("statsStorageNote");
+  if (statsStorageAvailable && !pendingStats.length) {
+    note.textContent = "成績はこの端末のブラウザーに保存されます。";
+  } else if (pendingStats[0] === null) {
+    note.textContent = "この画面の成績はリセットされましたが、保存済みの成績は削除できませんでした。";
+  } else {
+    note.textContent = "成績を保存できません。保存できていない成績は、画面を閉じると失われます。";
+  }
   var keys=Object.keys(stats.byPos), html="";
   if(!keys.length) html='<p class="small">まだデータがありません。練習を始めるとポジション別に集計されます。</p>';
   keys.sort().forEach(function(k){
@@ -1763,10 +1889,22 @@ $("reviewBtn").onclick=function(){
   showView("train"); newQuestion();
 };
 $("clearStats").onclick=function(){
-  stats={total:0,correct:0,streak:0,best:0,byPos:{},misses:[]};
+  if (!window.confirm("保存した成績とRFIのミス履歴をリセットしますか？")) return;
   reviewQueue=[]; state.review=false;
-  renderScore(); renderStats();
+  updateStats(null);
 };
+window.addEventListener("storage", event => {
+  if ((event.key !== STATS_STORAGE_KEY && event.key !== null) || pendingStats.length) return;
+  const saved = readSavedStats();
+  if (!saved) return;
+  stats = saved;
+  if (!stats.total) {
+    reviewQueue = [];
+    state.review = false;
+  }
+  renderScore();
+  renderStats();
+});
 
 renderScore(); renderStats(); renderRange();
 newQuestion();

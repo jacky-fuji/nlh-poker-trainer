@@ -2,7 +2,7 @@
    required file, including both comparison banks, has been downloaded. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const RELEASE = 5;
+const RELEASE = 6;
 const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
@@ -61,9 +61,10 @@ async function offlineReady(repair) {
 
 self.addEventListener('message', event => {
   if (event.data?.type !== 'nlh-offline-status' || !event.ports[0]) return;
-  // Open v4 pages understand version 4 of this message. Newer pages also
-  // check the release so an older worker cannot certify the new shell.
-  const reply = ready => event.ports[0].postMessage({version: 4, release: RELEASE, ready});
+  // Open v4/v5 pages sent no release and expect the legacy readiness fields.
+  // Versioned requests receive this worker's actual release.
+  const release = event.data.release === undefined ? 5 : RELEASE;
+  const reply = ready => event.ports[0].postMessage({version: 4, release, ready});
   event.waitUntil(offlineReady(event.data.repair === true).then(reply, () => reply(false)));
 });
 

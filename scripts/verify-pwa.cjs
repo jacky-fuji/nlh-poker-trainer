@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Acceptance test only. Requires Node, Playwright, Chromium and the v3/v4
+// Acceptance test only. Requires Node, Playwright, Chromium and the v3/v4/v5
 // commits below in local Git history. CHROMIUM_PATH can select a system browser.
 // The test serves all releases locally with temporary browser profiles.
 // Run with: node scripts/verify-pwa.cjs
@@ -20,7 +20,8 @@ const MOUNT = '/nlh-poker-trainer/';
 const withInstalledApp = process.argv.slice(2).includes('--installed');
 const HISTORIC_RELEASES = {
   v3: '58e625756e4ae75aa71dbaed15d907f7293c8dee',
-  v4: '69be40464ea563d909f70e2563e8125d3bdcacb8'
+  v4: '69be40464ea563d909f70e2563e8125d3bdcacb8',
+  v5: '1c986cf5c094336218ddb41c9bc03b99c7b69d38'
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
@@ -137,6 +138,110 @@ async function sessionTotal(page) {
   return Number(total);
 }
 
+function currentRfi(page) {
+  return page.evaluate(() => {
+    const pos = document.querySelector('#heroLabel b').textContent;
+    const hk = document.querySelector('#heroLabel .hand-class').textContent;
+    const cards = Array.from(document.querySelectorAll('#heroCards .pcard'), card => card.textContent);
+    const format = document.querySelector('#segFormat [aria-pressed="true"]').dataset.f;
+    return {mode: 'rfi', pos, hk, cards, format, raiseFreq: getFreq(hk, pos)};
+  });
+}
+
+async function assertScores(page, expected, review = false) {
+  await page.locator('#tab-stats').click();
+  await page.waitForFunction(total => document.getElementById('sbTotal').textContent === String(total), expected.total);
+  assert.deepEqual(await page.evaluate(() => stats), expected, 'restored scores, all position counts and full miss records');
+  const pct = (correct, total) => Math.round(correct / total * 100) + '%';
+  assert.deepEqual(await page.locator('#view-stats .scorebar b').allTextContents(),
+    [String(expected.total), expected.total ? pct(expected.correct, expected.total) : '—', String(expected.streak), String(expected.best)]);
+  const rows = await page.locator('#posStats .statbar-row').evaluateAll(rows => Object.fromEntries(rows.map(row =>
+    [row.querySelector('.nm').textContent, row.querySelector('.vl').textContent])));
+  assert.deepEqual(rows, Object.fromEntries(Object.entries(expected.byPos).map(([pos, {t, c}]) =>
+    [pos, pct(c, t) + '（' + c + '/' + t + '）'])));
+  assert.deepEqual(await page.locator('#missList .missitem strong').allTextContents(), expected.misses.slice(0, 12).map(miss => miss.hk));
+  assert.equal(await page.locator('#reviewBtn').isEnabled(), expected.misses.length > 0);
+  if (review) {
+    await page.locator('#reviewBtn').click();
+    assert.deepEqual(await currentRfi(page), expected.misses[0], 'review restores the actual format, seat, hand and suits');
+  } else await page.locator('#tab-train').click();
+}
+
+async function scoreAcrossTabs(page, site) {
+  await page.locator('#segFormat [data-f="9max"]').click();
+  const miss = await currentRfi(page);
+  // All 9-max RFI decisions are pure raise/fold, so a limp is always a miss.
+  await page.locator('#actionRow [data-a="call"]').click();
+  await page.locator('#feedback.show #verdict.bad').waitFor();
+  await page.locator('#nextBtn').click();
+  const next = await currentRfi(page);
+  let rfiAnswer = page.locator('#actionRow [data-a="fold"]');
+  if (next.raiseFreq === 1) {
+    await page.locator('#actionRow [data-a="raise"]').click();
+    rfiAnswer = page.locator('#sizeRow button').first();
+  }
+  const other = await page.context().newPage();
+  try {
+    await other.goto(site.url);
+    await other.locator('#segMode [data-m="compare"]').click();
+    await other.locator('#compareThemes [data-theme="stack"]').click();
+    const goodStack = await other.evaluate(() => STACK_DRILLS.find(drill => drill.id === cur.drillId).correctId);
+    const stackAnswer = other.locator('#compareActions [data-choice="' + goodStack + '"]');
+
+    // Hold the real browser lock until both registered answer handlers have
+    // queued for it. Ordinary sequential clicks cannot reliably detect a lost update.
+    const lockName = 'nlh-poker-trainer.stats.v1';
+    await page.evaluate(name => new Promise(held => {
+      navigator.locks.request(name, () => new Promise(release => {
+        window.releaseScoreTestLock = release;
+        held();
+      }));
+    }), lockName);
+    try {
+      await Promise.all([rfiAnswer.click(), stackAnswer.click()]);
+      await page.waitForFunction(async name =>
+        (await navigator.locks.query()).pending.filter(lock => lock.name === name).length === 2, lockName);
+    } finally {
+      await page.evaluate(() => { window.releaseScoreTestLock(); delete window.releaseScoreTestLock; });
+    }
+    await Promise.all([page.locator('#feedback.show #verdict.good').waitFor(), other.locator('#compareVerdict.good').waitFor()]);
+    const byPos = {[miss.pos]: {t: 1, c: 0}, 'スタック': {t: 1, c: 1}};
+    const seat = byPos[next.pos] ??= {t: 0, c: 0};
+    seat.t++;
+    seat.c++;
+    const expected = {total: 3, correct: 2, streak: 2, best: 2, byPos, misses: [miss]};
+    await Promise.all([assertScores(page, expected), assertScores(other, expected)]);
+    console.log('PASS  simultaneous graded answers in two real tabs preserve every answer, the streak, the position breakdown and the RFI miss.');
+    return expected;
+  } finally {
+    await other.close();
+  }
+}
+
+async function resetOfflineScores(page, site) {
+  const other = await page.context().newPage();
+  try {
+    await other.goto(site.url);
+    const before = await other.evaluate(() => stats);
+    assert.ok(before.total > 0 && before.misses.length > 0);
+    await page.locator('#tab-stats').click();
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('#clearStats').click();
+    await assertScores(page, before);
+    await page.locator('#tab-stats').click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#clearStats').click();
+    const empty = {total: 0, correct: 0, streak: 0, best: 0, byPos: {}, misses: []};
+    await Promise.all([assertScores(page, empty), assertScores(other, empty)]);
+    await page.reload();
+    await ready(page);
+    await assertScores(page, empty);
+    console.log('PASS  cancelling reset preserves scores; confirmation clears both tabs, all positions and the review list through an offline reload.');
+  } finally {
+    await other.close();
+  }
+}
+
 async function reveal(control) {
   const closedSections = control.locator('xpath=ancestor::details[not(@open)]');
   while (await closedSections.count()) await closedSections.first().locator(':scope > summary').click();
@@ -195,7 +300,7 @@ async function contentsOfCurrentCache(page, site) {
     const required = new Set([reg.scope, startUrl, manifestUrl, ...icons.map(icon => icon.href),
       ...Array.from(document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"],link[rel="stylesheet"],link[rel="preload"]'), link => link.href),
       ...Array.from(document.querySelectorAll('script[src]'), script => script.src)]);
-    const cacheName = 'nlh-poker-trainer-v5:' + reg.scope;
+    const cacheName = 'nlh-poker-trainer-v6:' + reg.scope;
     if (!(await caches.has(cacheName))) throw new Error('Missing release cache: ' + cacheName);
     const cache = await caches.open(cacheName);
     for (const request of await cache.keys()) required.add(request.url);
@@ -223,23 +328,23 @@ async function contentsOfCurrentCache(page, site) {
 
 async function upgradeTest(site, profile, previous) {
   site.release = previous;
-  const legacyCache = previous === 'v3' ? 'nlh-poker-trainer-v3' : 'nlh-poker-trainer-v4:' + site.url;
+  const legacyCache = 'nlh-poker-trainer-' + previous + (previous === 'v3' ? '' : ':' + site.url);
   const sibling = new URL('/sibling-trainer/', site.url).href;
   const keptCaches = ['other-offline-app', 'nlh-poker-trainer-v3', 'nlh-poker-trainer-v4:' + sibling,
-    'nlh-poker-trainer-v6:' + site.url];
+    'nlh-poker-trainer-v7:' + site.url];
   let context = await openProfile(profile);
   let installedId;
   try {
     const page = await context.newPage();
     await page.goto(site.url);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    if (previous === 'v4') await ready(page);
+    if (previous !== 'v3') await ready(page);
     assert.ok(await page.evaluate(name => caches.has(name), legacyCache));
     const legacySession = await context.newCDPSession(page);
     const legacyId = (await legacySession.send('Page.getAppId')).appId;
     await legacySession.detach();
     assert.equal(legacyId, new URL('index.html', site.url).href);
-    if (withInstalledApp && previous === 'v4') {
+    if (withInstalledApp && previous === 'v5') {
       await installStandalone(context, legacyId, site.url);
       installedId = legacyId;
     }
@@ -254,32 +359,36 @@ async function upgradeTest(site, profile, previous) {
     const failedBefore = site.failures;
     assert.equal(await updateWorker(page), 'redundant', 'incomplete update must not activate');
     assert.ok(site.failures > failedBefore, 'the interrupted asset must actually be requested');
-    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v5:' + scope})), site.url),
-      'failed install must not publish a partially populated v5 shell');
+    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v6:' + scope})), site.url),
+      'failed install must not publish a partially populated v6 shell');
     await site.stop();
     await context.setOffline(true);
     const oldPage = await page.reload();
     assert.ok(oldPage.fromServiceWorker(), 'earlier worker should still serve the old page offline');
     assert.equal(sha256(await oldPage.body()), sha256(site.archives[previous].get('index.html')), 'old release must remain complete');
-    if (previous === 'v4') await ready(page);
+    if (previous !== 'v3') await ready(page);
     await page.locator('#actionRow [data-a="raise"]').click();
     await page.locator('#sizeRow button').first().click();
-    assert.equal(await page.locator('#sbTotal').innerText(), '1');
+    if (previous === 'v5') assert.equal(await sessionTotal(page), 1);
+    else assert.equal(await page.locator('#sbTotal').innerText(), '1');
     site.blockedFile = null;
     await site.start();
     await context.setOffline(false);
     assert.equal(await updateWorker(page), 'activated');
-    if (previous === 'v4') {
-      // v5 claims the still-open v4 document. Its readiness UI uses the v4
-      // wire protocol and must continue to give an accurate offline signal.
+    if (previous !== 'v3') {
+      // v6 claims the still-open legacy document. Unversioned requests
+      // must keep working, while new pages require the actual v6 release.
       await ready(page);
-      const status = await page.evaluate(() => new Promise((resolve, reject) => {
+      const status = release => page.evaluate(release => new Promise((resolve, reject) => {
         const channel = new MessageChannel();
         const timer = setTimeout(() => reject(Error('No readiness response')), 5000);
         channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data); };
-        navigator.serviceWorker.controller.postMessage({type: 'nlh-offline-status', repair: false}, [channel.port2]);
-      }));
-      assert.deepEqual(status, {version: 4, release: 5, ready: true});
+        const request = {type: 'nlh-offline-status', repair: false};
+        if (release) request.release = release;
+        navigator.serviceWorker.controller.postMessage(request, [channel.port2]);
+      }), release);
+      assert.deepEqual(await status(), {version: 4, release: 5, ready: true});
+      assert.deepEqual(await status(6), {version: 4, release: 6, ready: true});
     }
     await page.reload();
     await ready(page);
@@ -296,15 +405,15 @@ async function upgradeTest(site, profile, previous) {
     }, keptCaches);
     assert.deepEqual(preserved, keptCaches.map(() => 'sibling data'), 'other apps and newer installers retain their data');
     assert.ok(await page.evaluate(async ({name, scope}) => !(await caches.match(scope, {cacheName: name})),
-      {name: legacyCache, scope: site.url}), 'v5 retires its earlier cached shell');
-    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v5 with the same app ID and preserves other caches.');
+      {name: legacyCache, scope: site.url}), 'v6 retires its earlier cached shell');
+    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v6 with the same app ID and preserves other caches.');
     if (installedId) {
       await clearHttpCache(page);
       await context.close();
       context = null;
       await site.stop();
       context = await openProfile(profile, true);
-      await verifyInstalledLaunch(context, installedId, site, 'v4 installation upgraded to v5');
+      await verifyInstalledLaunch(context, installedId, site, 'v5 installation upgraded to v6');
       await site.start();
     }
   } finally {
@@ -317,6 +426,7 @@ async function verifyOfflinePractice(page) {
   async function score(button) {
     const before = await sessionTotal(page);
     await button.click();
+    await page.locator('#feedback.show:visible, #compareFeedback:visible').first().waitFor();
     assert.equal(await sessionTotal(page), before + 1, 'answer must be graded exactly once');
   }
   async function hint(id, value) {
@@ -408,6 +518,7 @@ async function retryWithSessionWork(site, profile, editRange) {
     } else {
       await page.locator('#actionRow [data-a="raise"]').click();
       await page.locator('#sizeRow button').first().click();
+      await page.locator('#feedback.show').waitFor();
     }
     site.blockedFile = null;
     await page.locator('#offlineRetry').click();
@@ -417,6 +528,7 @@ async function retryWithSessionWork(site, profile, editRange) {
     assert.match(await page.locator('#offlineRetry').innerText(), /保存した版/);
     await page.locator('#offlineRetry').click();
     await ready(page);
+    assert.equal(await sessionTotal(page), editRange ? 0 : 1);
     assert.ok(await page.evaluate(() => Array.isArray(STACK_DRILLS) && STACK_DRILLS.length > 0));
     console.log('PASS  recovery preserves ' + (editRange ? 'unscored range edits' : 'scored work') +
       ' until the user chooses to reopen the complete app.');
@@ -437,6 +549,7 @@ async function interruptedBootstrap(site, profile) {
     const originalPage = await page.evaluate(() => performance.timeOrigin);
     await page.locator('#actionRow [data-a="raise"]').click();
     await page.locator('#sizeRow button').first().click();
+    await page.locator('#feedback.show').waitFor();
     site.blockedFile = null;
     await page.locator('#offlineRetry').click();
     await ready(page);
@@ -479,7 +592,7 @@ async function uninstallAndClose(context, profile, manifestId) {
   }
 }
 
-async function verifyInstalledLaunch(context, manifestId, site, origin) {
+async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores) {
   const control = await context.browser().newBrowserCDPSession();
   try {
     const [app] = await Promise.all([
@@ -491,16 +604,20 @@ async function verifyInstalledLaunch(context, manifestId, site, origin) {
     assert.ok(await app.evaluate(() => matchMedia('(display-mode: standalone)').matches));
     assert.equal(await app.evaluate(() => navigator.onLine), false);
     await contentsOfCurrentCache(app, site);
+    if (expectedScores) await assertScores(app, expectedScores, true);
     await app.locator('[data-m="compare"]').click();
     for (const theme of ['position', 'stack']) {
       await app.locator('#compareThemes [data-theme="' + theme + '"]').click();
       const before = await sessionTotal(app);
       await app.locator('#compareActions [data-choice]').first().click();
+      await app.locator('#compareFeedback').waitFor();
       assert.equal(await sessionTotal(app), before + 1);
-      assert.ok(await app.locator('#compareFeedback').isVisible());
     }
+    const updated = await app.evaluate(() => stats);
     await app.close();
-    console.log('PASS  ' + origin + ' cold-launched in a standalone window and scored both comparison themes offline.');
+    const restored = expectedScores ? ', restored the pre-shutdown scores and exact RFI hand,' : '';
+    console.log('PASS  ' + origin + ' cold-launched in a standalone window' + restored + ' and scored both comparison themes offline.');
+    return updated;
   } finally {
     await control.detach();
   }
@@ -544,6 +661,11 @@ async function freshInstallAndColdLaunch(site, profile) {
     await ready(page);
     await contentsOfCurrentCache(page, site);
     console.log('PASS  the readiness indicator detects an evicted shell asset offline and user retry restores its exact bytes.');
+    let savedScores = await scoreAcrossTabs(page, site);
+    await page.reload();
+    await ready(page);
+    await assertScores(page, savedScores, true);
+    console.log('PASS  reloading restores the exact score, position breakdown and the same two physical cards for RFI review.');
     if (withInstalledApp) {
       await installStandalone(context, startUrl, site.url);
       installedId = startUrl;
@@ -559,7 +681,7 @@ async function freshInstallAndColdLaunch(site, profile) {
     const probe = await context.newPage();
     await assert.rejects(probe.goto(new URL('/uncached-network-probe', startUrl).href), /net::ERR_/);
     await probe.close();
-    if (installedId) await verifyInstalledLaunch(context, installedId, site, 'fresh v5 installation');
+    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v6 installation', savedScores);
     page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -568,11 +690,13 @@ async function freshInstallAndColdLaunch(site, profile) {
     await ready(page);
     assert.equal(await page.evaluate(() => navigator.onLine), false);
     assert.ok(await page.evaluate(() => hasFlopMatchups));
+    await assertScores(page, savedScores, true);
     await verifyOfflinePractice(page);
     const secondNavigation = await page.goto(site.url + '?from=offline-home');
     assert.ok(secondNavigation.fromServiceWorker());
     await ready(page);
     assert.ok(await page.locator('[data-m="compare"]').isVisible());
+    await resetOfflineScores(page, site);
     assert.deepEqual(errors, [], 'uncaught error during offline practice');
     console.log('PASS  interrupted first preparation recovered. Cold mobile launch and all four practice themes work with the server stopped.');
   } finally {
