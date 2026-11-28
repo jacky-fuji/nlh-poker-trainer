@@ -502,9 +502,10 @@ async function verifyOfflinePractice(page) {
     'mobile document has horizontal overflow');
 }
 
-async function retryWithSessionWork(site, profile, editRange) {
+async function retryWithSessionWork(site, profile, scenario) {
   site.release = 'current';
   site.blockedFile = 'stack-drills.js';
+  const editRange = scenario === 'edited';
   const context = await openProfile(profile);
   try {
     const page = await context.newPage();
@@ -520,17 +521,25 @@ async function retryWithSessionWork(site, profile, editRange) {
       await page.locator('#sizeRow button').first().click();
       await page.locator('#feedback.show').waitFor();
     }
+    if (scenario === 'saved') {
+      await page.reload();
+      await page.locator('#offlineStatus[data-state="error"]').waitFor();
+      assert.equal(await sessionTotal(page), 1, 'a previous score is present but this page has no new answers');
+    }
     site.blockedFile = null;
     await page.locator('#offlineRetry').click();
-    await page.locator('#offlineStatus[data-state="reload"]').waitFor();
-    assert.equal(await sessionTotal(page), editRange ? 0 : 1);
-    if (editRange) assert.equal(await page.evaluate(() => Object.keys(custom).length), 1);
-    assert.match(await page.locator('#offlineRetry').innerText(), /保存した版/);
-    await page.locator('#offlineRetry').click();
+    if (scenario !== 'saved') {
+      await page.locator('#offlineStatus[data-state="reload"]').waitFor();
+      assert.equal(await sessionTotal(page), editRange ? 0 : 1);
+      if (editRange) assert.equal(await page.evaluate(() => Object.keys(custom).length), 1);
+      assert.match(await page.locator('#offlineRetry').innerText(), /保存した版/);
+      await page.locator('#offlineRetry').click();
+    }
     await ready(page);
     assert.equal(await sessionTotal(page), editRange ? 0 : 1);
     assert.ok(await page.evaluate(() => Array.isArray(STACK_DRILLS) && STACK_DRILLS.length > 0));
-    console.log('PASS  recovery preserves ' + (editRange ? 'unscored range edits' : 'scored work') +
+    if (scenario === 'saved') console.log('PASS  a saved score survives automatic single-click recovery when the new page has no ongoing work.');
+    else console.log('PASS  recovery preserves ' + (editRange ? 'unscored range edits' : 'scored work') +
       ' until the user chooses to reopen the complete app.');
   } finally {
     await context.close();
@@ -714,8 +723,9 @@ async function main() {
       await upgradeTest(site, path.join(temp, 'upgrade-' + release), release);
     }
     await interruptedBootstrap(site, path.join(temp, 'bootstrap'));
-    await retryWithSessionWork(site, path.join(temp, 'scored'), false);
-    await retryWithSessionWork(site, path.join(temp, 'edited'), true);
+    for (const scenario of ['scored', 'edited', 'saved']) {
+      await retryWithSessionWork(site, path.join(temp, scenario), scenario);
+    }
     await freshInstallAndColdLaunch(site, path.join(temp, 'fresh'));
   } finally {
     await site.stop();
