@@ -1,90 +1,77 @@
-# Verification
+# Drill verification
 
-Assertion-based checks (Node), run against the exact data and logic
-embedded in `index.html`. Last run: 2026-11-28.
+Verified 2026-11-28 against the application code in this branch. The original version used for comparison is `9f247fb`.
 
-## Internal audit — 2,144 assertions, 0 failures
+## Reproduce
 
-- **Range data**: all 169 hand classes × all positions compared against
-  the source charts; combo-weighted open rates match the published
-  values (tolerance 0.15–0.2 pt). Spot values confirmed, e.g. BTN
-  `87o` = 22%, `87s` = 100%.
-- **Grid geometry**: suited hands above the diagonal, offsuit below,
-  pairs on the diagonal; inline-range highlight lands on the correct
-  cell.
-- **Flop spots (all 8)**: postflop action order; every player before
-  the hero has a determined action; players remaining = seats still in;
-  pot = starting pot + all bets/calls; required equity formula;
-  no duplicate cards; board size matches the street; estimated equity
-  is consistent with the recommended action.
-- **Scenario simulation**: 240 generated RFI scenarios (hero is never
-  the BB in RFI mode; effective stack = 100BB) and 240 generated flop
-  stack scenarios (effective stack = displayed value).
-- **Static checks**: flop choices are %-denominated only, preflop
-  choices BB-denominated only; the "your pick" marker appears only on
-  the row the user actually selected; $/BB conversion ($1/$3 = 3,
-  $2/$5 = 5); seat coordinates for 6-max and 9-max for every hero
-  position stay in bounds with >= 52px seat spacing.
+Run from the repository root with Node.js (verified with 24.22.3). Both commands work offline with Node's standard library.
 
-One inconsistency found during the audit (a flop explanation missing
-the current-pot figure) was fixed and the full suite re-run green.
+```sh
+node --test tests/*.test.cjs
+node scripts/verify-equity.cjs
+```
 
-## Independent verification
+To repeat the comparison against the current public charts, run
+`node scripts/verify-rfi-sources.cjs` with internet access. It reports the
+position and hand for each differing percentage and exits with an error if a
+source page or chart grid cannot be read.
 
-A second, independent pass (separate agents, read-only) re-checks:
+The tests execute the inline scripts from `index.html` with a small DOM adapter. The simulations operate the same controls and answer handlers as a player. They print the seed, number of scored questions and coverage for each condition.
 
-1. Math & scenario consistency (pot odds, action order, pot totals).
-2. Range data vs. the published sources on the web.
+## Scored drills
 
-### Result 2 — Range data vs. sources (2026-11-28): PASS, 0 failures
+| Format | Mode | $1/$3 | $2/$5 |
+| --- | --- | ---: | ---: |
+| 6-max | RFI | 500 | 500 |
+| 6-max | Flop | 500 | 500 |
+| 9-max | RFI | 500 | 500 |
+| 9-max | Flop | 500 | 500 |
 
-- Method: extracted the embedded `SRC_6MAX` / `SRC_9MAX` data and the
-  app's own notation parsers from `index.html`, rebuilt the frequency
-  tables in Node, and compared them token-by-token against the source
-  pages fetched live on 2026-11-28 (Sharkling per-position pages;
-  PokerMadman 9-max table). 169 hand classes × 13 positions
-  (2,197 cells) compared.
-- 6-max open rates computed from the embedded data: UTG 16.64%,
-  MP 21.50%, CO 29.64%, BTN 49.30%, SB 40.61% — all within the
-  sources' one-decimal rounding (max diff 0.044 pt). Token-level
-  frequency mismatches: 0. Spot checks: BTN `87o` = 0.22, `87s` = 1.00.
-- 9-max: range-notation strings identical to the source for all
-  8 positions; combo counts identical (UTG 146 / UTG+1 164 /
-  UTG+2 218 / LJ 258 / HJ 326 / CO 406 / BTN 594 / SB 530).
-- No invalid hand keys, no out-of-range frequencies, no duplicates.
-- Notes: the 6-max SB source chart is raise-only (limp strategy is a
-  separate chart) and the app data notes this; the app's 9-max seat
-  names "MP" / "MP+1" correspond to the source's UTG+2 / LJ, as
-  documented in-app.
+All 4,000 decisions produced the expected score. A second submission of each answer left the score unchanged. Each table covered all eligible opening seats and each flop group covered all eight templates. The 2,000 flop draws contained 1,019 call/fold decisions and 981 sizing decisions. Both formats share the same eight boards. The simulation exercises the question bank, including repeated boards and newly generated stacks.
 
-### Result 1 — Math & scenario consistency (2026-11-28): PASS, 0 failures
+The tests check position and action order, unique cards, stacks, posted blinds, the pot and call amounts against a separate contribution ledger, minimum and pot-sized raises, accepted sizes and the format/hand/stakes restored by RFI miss review. Exploratory raises and jams leave the call/fold decision available.
 
-- Method: extracted the embedded JavaScript from `index.html` and
-  executed the app's own functions in Node (vm, with a DOM stub).
-  182 assertions, all passing. Generation loops actually run:
-  1,200 RFI questions (600 per format), 800 flop questions, 4,000
-  stack generations.
-- Flop spots (all 8): action sequences are strictly in postflop order
-  with every actor before the hero; players remaining = seats still
-  in; pot = starting pot + all bets/calls, matching the figures in the
-  question and explanation text; required equity = call / (pot + call)
-  verified for all action spots — including the previously reported
-  multiway spot (A♦9♣3♠, BTN K♦Q♦): BB bet $24 → UTG fold → MP fold
-  → CO call $24, current pot $84, required equity 24/(84+24) = 22%.
-- RFI generation: the hero is never the BB (0 occurrences in 2,000
-  draws × 2 formats); effective stack display (100BB) always matches
-  the generated stacks; flop effective stack = min(hero, opponents
-  still in) in all 4,000 generations.
-- Conversions: $1/$3 = 3, $2/$5 = 5; derived values verified
-  (100BB = $300 / $500, 2.5BB = $7.5 / $12.5, 4BB = $12 / $20, etc.).
-- No duplicate cards in any spot; board size matches the street
-  (flop = 3, turn = 4).
+## RFI tables and dealing
 
-### Known display caveat (not a math error)
+On 2026-11-28 we read the 169 displayed hand cells on each of Sharkling's five position pages. For PokerMadman we read the eight expanded hand lists used by its full-ring chart widget. Every raise frequency agreed with the app, covering **845 six-max cells and 1,352 nine-max cells**. The offline tests also compare the decoded percentages to fingerprints taken from these public grids. [Sharkling charts](https://sharkling.io/preflop-poker-charts) · [PokerMadman chart](https://pokermadman.com/poker-starting-hands-chart)
 
-In the flush-draw flop spot (8♥5♥2♦, A♥9♥), the "estimated equity
-≈35%" bar is equity over two streets (turn + river), while the
-required-equity bar (29%) is for a single call. The explanation text
-states this explicitly (19% for this street alone; the call relies on
-implied odds), but the two bars side by side can be misread as a
-direct comparison. Flagged for a future UI clarification.
+| Format | Combo-weighted raise rate by seat |
+| --- | --- |
+| 6-max | UTG 16.64%, MP 21.50%, CO 29.64%, BTN 49.30%, SB 40.61% |
+| 9-max | UTG 11.01%, UTG+1 12.37%, MP 16.44%, MP+1 19.46%, HJ 24.59%, CO 30.62%, BTN 44.80%, SB 39.97% |
+
+We checked the 169 hand classes by enumerating all 1,326 physical hole-card combinations. A separate shuffle check dealt 66,300 hands using seed 20261128, with 50 expected per combination. Pearson's χ² was 1,339.64 with 1,325 degrees of freedom (p ≈ 0.384). This seed showed no statistically significant departure from uniform dealing at the specified 0.1% level.
+
+## Exact showdown equity and call EV
+
+Each call/fold exercise specifies the live opponents' hole cards. Unknown cards, including mucked cards, are treated as unseen. After a call everyone checks to showdown, all players contest the same pot and rake is zero. Every legal unordered turn/river pair is equally likely. Heads-up there are 45 unseen cards and 990 pairs. With two opponents there are 43 unseen cards and 903 pairs.
+
+| Flop and hero | Opponents | Wins / two-way chops / runouts | EQT | Required equity | Call EV vs fold |
+| --- | --- | ---: | ---: | ---: | ---: |
+| J♠ T♠ 4♣ · K♠ Q♦ | BB Q♥ J♥ | 427 / 24 / 990 | 44.34% | 28.57% | +3.31 BB |
+| 8♥ 5♥ 2♦ · A♥ 9♥ | BB T♣ T♠ | 467 / 0 / 990 | 47.17% | 28.57% | +5.21 BB |
+| A♦ 9♣ 3♠ · K♦ Q♦ | BB A♥ J♥, CO 9♠ 8♠ | 67 / 0 / 903 | 7.42% | 22.22% | −5.33 BB |
+| T♣ 9♦ 2♠ · J♣ J♦ | BB A♣ T♥ | 790 / 0 / 990 | 79.80% | 30.77% | +19.12 BB |
+
+For example, in the three-way $1/$3 hand, the starting pot is $36, BB bets $24 and CO calls $24. BTN faces $24 with $84 in the pot. Calling makes a $108 pot and requires 24/108 = 22.22% equity. BTN's share is 67/903, so the EV of calling relative to folding is `(67/903) × $108 − $24 = −$15.99`. A pot-sized raise goes to `$24 + $108 = $132`.
+
+The reference evaluator takes the best five of seven cards for every player on all **3,873 runouts**. Its checks cover all 2,598,960 possible five-card hands, all 7,462 distinct hand strengths, wheel straights, kickers and two- and three-way splits. The percentage and dollar fields in the UI are rounded only for display.
+
+## Corrections from the original version
+
+- The original 20% action threshold rejected 18 chart-supported choices. These included a 4% BTN raise with 84s and the 20% UTG fold with 98s (floating-point subtraction put it just below the threshold). Every positive-frequency action is now accepted. The 6-max SB question uses raise / non-raise because the source does not break out limps and folds. [Sharkling BTN](https://sharkling.io/preflop-poker-charts/btn) · [Sharkling SB](https://sharkling.io/preflop-poker-charts/sb)
+- Opening pots and steal break-even rates now use the actual blinds. For an SB raise to 3BB at $2/$5, the incremental risk is $13 against a $7 pot. The pure steal breaks even versus folding if BB folds 65% of the time, assuming the additional investment is lost whenever BB continues.
+- Flop cash amounts now scale together from BB, preserving the pot price and start-of-street SPR at both stakes. Pot-sized raise totals include callers' chips. All eight templates are flops.
+- Previously the flush-draw exercise presented the chance to make a flush as estimated equity. Its checkdown EV now uses the full showdown outcome against the specified opponent. Raise/jam previews and bet-sizing targets have distinct purposes. Sizing questions accept every offered amount that satisfies their stated plan.
+- Mistake history retains the RFI format, stakes, hand and answer-time raise frequency. Replaying a mistake restores its table context and applies the current range edits.
+
+## Hint settings and offline use
+
+All 27 combinations of the three display settings were checked before and after answering. Switching a setting preserves the current hand and score. Tests also cover stored and corrupted preferences, denied storage access, and clearing stale numbers when changing to RFI or a checked-to sizing spot.
+
+A Chromium 156 smoke test exercised the controls at widths of 320, 375 and 768 pixels and drove a multiway call/fold hand, raise and jam previews, a stake change and a sizing answer. It upgraded the original service worker with the old HTML still fresh in the HTTP cache, reloaded offline, restored the hint choices and graded another hand.
+
+## Remaining training questions
+
+- The flop EVs describe four fixed matchups. To train play against unknown hands, a next step is to supply explicit weighted opponent ranges, account for card removal and compare call EV across those ranges. Future betting or rake would also change the EV model.
+- Single-hand RFI grading checks whether the action appears in the chart. A frequency drill could offer repeated mixed spots and compare the player's observed raise rate to the chart with a sample size and interval. That would distinguish always raising BTN 87o from using its published 22% mix.

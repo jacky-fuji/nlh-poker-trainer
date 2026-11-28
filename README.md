@@ -6,10 +6,11 @@ Built for live low-stakes cash games (**$1/$3 and $2/$5**, 100BB effective stack
 
 ## Features
 
-- **RFI (Raise First In) trainer** — 6-max and 9-max. You are shown a position, a hand, the table state (oval table, seats, stacks, dealer button, action history), and you choose an action: Fold / Call (limp) / Raise / All-in. Raise sizing is chosen in a second step.
-- **GTO frequency feedback** — After each answer, the app shows the solver-chart frequency for every action (e.g. `87o` on the Button = Raise 22% / Fold 78%), plus a spot-specific explanation built from the actual facts of the spot: players remaining, the hand's properties (suited vs. offsuit, domination, the same hand one seat earlier, etc.), and the chip math (steal break-even fold rate, pot odds, SPR). No generic boilerplate.
+- **RFI (Raise First In) trainer** — 6-max and 9-max. Choose an action after seeing your hand, the seats, posted blinds and action history. Choose the raise size in a second step. The 6-max small-blind drill asks whether to raise because the source groups folds and limps together.
+- **Chart frequencies and feedback** — A single decision can match either branch of a published mix. For example, the 6-max button raises `87o` 22% of the time and folds 78%. The trainer shows those frequencies and accepts both actions. Steal break-even calculations use the actual blinds and the amount of new money risked.
 - **Inline range chart** — Under the feedback, a collapsible 13x13 range grid highlights exactly where your hand sits in the opening range for that position, without leaving the question screen.
-- **Flop drills** — Pot-odds and bet-sizing spots. Every player's action before you is shown explicitly on the table and in an action-history line; the pot, the amount to call, and the required equity are all recomputed from that history.
+- **Flop drills** — Four call-or-fold exercises specify the other live hands, zero rake and a checkdown after calling. The trainer grades the decision using exact showdown equity, including split pots. You can explore raise sizes and all-ins separately. Four bet-sizing exercises grade the sizes that satisfy the stated betting plan.
+- **Optional math hints** — Pot odds and break-even equity, showdown equity (EQT), and call EV each have three display settings. Show a value immediately, after answering (the default), or keep it hidden. Call EV is the expected gain or loss from calling relative to folding, in dollars and big blinds. Display preferences are saved on this device.
 - **Range viewer & editor** — Full 13x13 charts per position. Tap a cell to cycle its frequency (0% → 50% → 100%) and save your own adjustments; edits are reflected in the trainer.
 - **Learn tab** — Position concepts, live-game open sizing (at $1/$3 live, 2–2.5BB opens get called too often; 3BB+ is the practical standard), playing against limpers / isolation raises, and the postflop sizing framework (25% / 33% / 66% / 80% / 120% pot).
 - **Score tracking** — Per-position accuracy and a review mode for missed hands (session scope in the current version).
@@ -20,7 +21,7 @@ Frequencies are **not** invented or smoothed by a hand-strength model. They are 
 
 | Format | Primary source | Assumptions |
 | --- | --- | --- |
-| 6-max RFI | Sharkling solver charts (100BB cash) | 100BB, 2.5BB open |
+| 6-max RFI | Sharkling solver charts (100BB cash) | Mixed raise frequencies, raise-only SB chart |
 | 9-max RFI | PokerMadman published full-ring charts | 100BB, pure strategies |
 
 Cross-checks: GTO Mentor's published 100BB 6-max charts (some borderline frequencies differ — e.g. Button `87o` is 10% there vs. 22% in the primary source; the app follows the primary source and documents the difference in-app).
@@ -30,7 +31,7 @@ Published open rates reproduced exactly by the embedded data:
 - 6-max: UTG 16.6% / MP 21.5% / CO 29.6% / BTN 49.3% / SB 40.6%
 - 9-max: UTG 11.0% / UTG+1 12.4% / LJ 19.5% / BTN 44.8% (etc.)
 
-Out of scope for now (no reliable published frequency data, so they were removed rather than fabricated): heads-up preflop, vs-open (3-bet / call / fold) frequencies. Flop drills use pot-odds arithmetic, not invented solver frequencies.
+The RFI sizing exercise uses 2.5BB outside the blinds and 3BB in the SB. Frequencies come from the chart for the selected table format. Heads-up preflop and vs-open (3-bet / call / fold) frequencies are outside the current drill bank.
 
 See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
@@ -38,7 +39,7 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
 - `manifest.webmanifest` — installable, standalone, portrait.
 - `sw.js` — cache-first service worker for the app shell (`index.html`, manifest, icon). All range data is embedded in `index.html`; the app makes **zero network requests** at runtime, so it works in airplane mode.
-- Scores and range edits are stored client-side only. No account, no backend.
+- Scores and range edits last for the current session. Math-hint preferences use local storage.
 
 ## Running locally
 
@@ -61,11 +62,14 @@ Host the repository root on any static host (e.g. GitHub Pages: Settings → Pag
 
 ## Verification
 
-The scenario engine and range data are verified programmatically (assertion-based, not eyeballing):
+From the repository root, run the seeded drill tests and exact equity checks with Node.js. Both commands work offline without installing dependencies.
 
-- All 169 hand classes × all positions checked against the source charts (combo-weighted: pair = 6, suited = 4, offsuit = 12, mixed hands frequency-weighted).
-- Flop spots: action order, players remaining, pot = starting pot + all bets/calls, required equity = call / (pot + call), no duplicate cards, board size vs. street.
-- Generated-scenario simulation (RFI and flop) for invariant violations.
+```sh
+node --test tests/*.test.cjs
+node scripts/verify-equity.cjs
+```
+
+The tests run the app's own question and answer handlers, check the preflop tables against published values, and count every legal turn/river pair for each specified showdown.
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 

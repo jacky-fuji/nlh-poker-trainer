@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="GTO Trainer" />
-<link rel="manifest" href='data:application/manifest+json,{"name":"Poker GTO Trainer","short_name":"GTO Trainer","display":"standalone","start_url":".","background_color":"%230b3d2e","theme_color":"%230b3d2e"}' />
+<link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="data:," />
 <title>Poker GTO Trainer</title>
 <style>
@@ -191,6 +191,26 @@ p{margin:0 0 10px}
   padding:12px 2px;font-weight:800;min-height:56px;font-size:1rem}
 .sizeopts button .sub{display:block;font-size:.68rem;font-weight:600;color:var(--muted)}
 
+/* Optional calculations for the current decision */
+.math-hints{margin:10px 0;padding:0 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.math-hints summary{min-height:44px;padding:10px 0;font-size:.9rem;font-weight:700;cursor:pointer}
+.hint-controls{border:0;padding:0 0 10px;margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hint-controls legend{padding:0 0 6px;font-size:.8rem;color:var(--muted)}
+.hint-controls label{min-width:0;display:grid;gap:3px;font-size:.8rem;font-weight:700}
+.hint-controls select{width:100%;min-height:44px;padding:5px;border:1px solid var(--line);border-radius:7px;
+  background:var(--surface2);color:var(--ink);font:inherit}
+@media(max-width:360px){
+  .hint-controls{grid-template-columns:1fr}
+  .hint-controls label{grid-template-columns:1fr 1fr;align-items:center}
+}
+.math-hints p{margin:0 0 10px}
+.hint-values{margin:0;font-size:.9rem}
+.hint-values>div{border-top:1px solid var(--line);padding:8px 0;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.hint-values dt,.hint-values .num{font-weight:700}
+.hint-values dd{margin:0}
+.hint-values .small{grid-column:1/-1}
+.math-hints [hidden],#rangeToggle[hidden]{display:none}
+
 /* feedback */
 .feedback{display:none;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
 .feedback.show{display:block}
@@ -206,7 +226,7 @@ p{margin:0 0 10px}
 .freqrow.nomark .fname::after{content:none}
 .freqbar{flex:1;height:16px;background:var(--surface2);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .freqbar i{display:block;height:100%}
-.f-raise{background:var(--green)} .f-call{background:#3f8fbf} .f-fold{background:#9aa79d} .f-allin{background:#c0392b}
+.f-raise{background:var(--green)} .f-call{background:#3f8fbf} .f-fold,.f-nonraise{background:#9aa79d} .f-allin{background:#c0392b}
 .freqrow .fpct{width:52px;text-align:right;font-weight:700;flex:none}
 .freqrow.picked .fname::after{content:" ← あなた";color:var(--gold-ink);font-size:.75rem}
 .nextbtn{width:100%;margin-top:12px;background:var(--gold);color:#221a05;border:none;border-radius:12px;
@@ -263,8 +283,6 @@ ul.tight li{margin-bottom:5px}
 .danger{color:var(--red)}
 footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 </style>
-  <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0b3d2e">
 </head>
 <body>
 <div class="wrap">
@@ -300,7 +318,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       </div>
     </div>
     <div class="setrow">
-      <span class="lab">ステークス（$換算表示のみ）</span>
+      <span class="lab">ステークス（ブラインドとドル換算）</span>
       <div class="seg" id="segStakes">
         <button data-s="13" aria-pressed="true">$1/$3</button>
         <button data-s="25" aria-pressed="false">$2/$5</button>
@@ -327,8 +345,33 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
     </div>
 
     <p class="qtext" id="qText">あなたのアクションは？</p>
+    <div id="questionHints">
+      <section class="math-hints" id="mathHints" aria-label="計算ヒント">
+        <details>
+          <summary>計算ヒントの表示設定</summary>
+          <fieldset class="hint-controls">
+            <legend>各指標を表示するタイミング</legend>
+            <label>ポットオッズ<select id="hintOdds" aria-controls="oddsHint">
+              <option value="after">回答後</option><option value="always">常に表示</option><option value="never">非表示</option>
+            </select></label>
+            <label>EQT<select id="hintEquity" aria-controls="equityHint">
+              <option value="after">回答後</option><option value="always">常に表示</option><option value="never">非表示</option>
+            </select></label>
+            <label>コールEV<select id="hintEv" aria-controls="evHint">
+              <option value="after">回答後</option><option value="always">常に表示</option><option value="never">非表示</option>
+            </select></label>
+          </fieldset>
+        </details>
+        <p class="small" id="hintContext"></p>
+        <dl class="hint-values" aria-live="polite">
+          <div id="oddsHint" hidden><dt>ポットオッズ</dt><dd class="num" id="oddsValue"></dd><dd class="small" id="oddsCalc"></dd></div>
+          <div id="equityHint" hidden><dt>EQT（エクイティ）</dt><dd class="num" id="equityValue"></dd><dd class="small" id="equityCalc"></dd></div>
+          <div id="evHint" hidden><dt>コールEV</dt><dd class="num" id="evValue"></dd><dd class="small">フォールドを $0 とした期待損益。EQT × コール後のポット − コール額。</dd></div>
+        </dl>
+      </section>
+    </div>
     <div class="actions" id="actionRow"></div>
-    <p class="raisehint" id="raiseHint" style="display:none"></p>
+    <p class="raisehint" id="raiseHint" aria-live="polite" style="display:none"></p>
     <div class="sizeopts" id="sizeRow" style="display:none"></div>
 
     <div class="feedback" id="feedback" aria-live="polite">
@@ -336,6 +379,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <div id="freqList"></div>
       <p id="explain" style="margin-top:10px"></p>
       <p class="small" id="explainSub"></p>
+      <div id="feedbackHints"></div>
       <button class="rangetoggle" id="rangeToggle" aria-expanded="false" aria-controls="inlineRange">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g fill="#c9922e"><rect x="0" y="0" width="5" height="5" rx="1"/><rect x="6.5" y="0" width="5" height="5" rx="1"/><rect x="13" y="0" width="5" height="5" rx="1"/><rect x="0" y="6.5" width="5" height="5" rx="1"/><rect x="6.5" y="6.5" width="5" height="5" rx="1"/><rect x="13" y="6.5" width="5" height="5" rx="1"/><rect x="0" y="13" width="5" height="5" rx="1"/><rect x="6.5" y="13" width="5" height="5" rx="1"/><rect x="13" y="13" width="5" height="5" rx="1"/></g></svg>
         レンジ表でこのハンドの位置を見る
@@ -346,8 +390,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <div class="grid" id="inlineGrid" aria-label="オープンレンジ表（あなたのハンドを強調表示）"></div>
         <div class="legend">
           <span><i style="background:#1d9e63"></i>レイズ 100%</span>
-          <span><i style="background:#7cc79c"></i>混合（25〜75%）</span>
-          <span><i style="background:#26332a"></i>フォールド</span>
+          <span><i style="background:#7cc79c"></i>混合（1〜99%）</span>
+          <span><i style="background:#26332a"></i>レイズ 0%</span>
           <span><i style="background:transparent;outline:2.5px solid #c9922e;outline-offset:-2.5px"></i>あなたのハンド</span>
         </div>
       </div>
@@ -363,8 +407,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
     <div class="grid" id="rangeGrid" aria-label="レンジチャート"></div>
     <div class="legend">
       <span><i style="background:#1d9e63"></i>レイズ 100%</span>
-      <span><i style="background:#7cc79c"></i>混合（25〜75%）</span>
-      <span><i style="background:#26332a"></i>フォールド</span>
+      <span><i style="background:#7cc79c"></i>混合（1〜99%）</span>
+      <span><i style="background:#26332a"></i>レイズ 0%</span>
       <span>□ 囲み = ペア</span>
     </div>
     <div class="rangestats">
@@ -385,7 +429,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <thead><tr><th>ポジション</th><th>オープン率</th><th>広さ</th><th>後ろの人数</th></tr></thead>
         <tbody></tbody>
       </table>
-      <p class="small">オープン率は出典チャートの実数値（コンボ加重）です。後ろに残る人数が少ない席ほどオープン率は上がります。SBは残りがBB1人でも、フロップ以降ずっと先手（アウトオブポジション）になるため、BTNより狭くなっています（6-max）。BBはオープンする席ではなく、オープンへのディフェンスが主戦場です。</p>
+      <p class="small">オープン率は各ハンドの組み合わせ数で加重しています。セルを編集するとその値を使います。6-maxのSBは残りがBB1人でも、フロップ以降ずっと先手（アウトオブポジション）なので、出典のレイズレンジはBTNより狭めです。</p>
     </div>
 
     <div class="lcard">
@@ -393,8 +437,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <p>$1/$3・$2/$5のライブはビギナー／エンジョイ勢が多く、<strong>2〜2.5BBのオープンでは「安いから見よう」と何人もコールされてマルチウェイになりやすい</strong>のが実情です。マルチウェイでは強いハンドの勝率が薄まり、GTOの前提（ヘッズアップに近い構造）も崩れます。</p>
       <ul class="tight">
         <li><strong>$1/$3なら $12〜$15（約4〜5BB）</strong>、$2/$5なら $15〜$20（3〜4BB）が実戦の標準オープン。</li>
-        <li>このアプリの判定は出典チャートの前提である 2.5BB＝GTO標準（オンライン想定）に統一しています。3BB／4BBは実戦でのサイズ判断としてこのカードで扱います。</li>
-        <li><strong>サイズが大きいほど、相手に払わせるリスクが増える分、RFIレンジはややタイトになります。</strong>ただし本アプリの判定頻度は出典チャートの前提（2.5BBオープン）で統一しており、サイズ別の頻度は推測で作っていません。オープン以降の基本方針はGTO標準から大きく変えません。</li>
+        <li>この練習では通常2.5BB、SBは3BBをサイズの目安にしています。アクションの採点には各席の掲載レンジを使います。</li>
+        <li>大きくレイズするほど、失敗時に失うチップも増えます。全員が降りたときだけ利益が出ると仮定すれば、大きなサイズほど多くのフォールドが必要です。</li>
         <li>逆に「大きく打てば弱いハンドでも通る」と考えるのは誤りです。サイズを上げるならレンジは締める。これがセットです。</li>
       </ul>
     </div>
@@ -413,12 +457,12 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 
     <div class="lcard">
       <h2>ポストフロップのベットサイズ体系</h2>
-      <p>ベットサイズは「ボードの濡れ具合」と「どちらのレンジが有利か」で決めます。代表的な5つのサイズの使い分けが基本体系です。</p>
+      <p>ベットするか、いくら打つかは、人数、双方のレンジ、残りスタックでも変わります。下の表は、それぞれのサイズを使う目的の例です。</p>
       <table>
         <thead><tr><th>サイズ</th><th>主な用途</th><th>向くボード</th></tr></thead>
         <tbody>
-          <tr><td><strong>25%</strong></td><td>安く情報を得る／薄いバリュー／エクイティの実現</td><td>非常にドライ、ペアボード</td></tr>
-          <tr><td><strong>33%</strong></td><td>レンジベット。自分のレンジ全体で打つ標準サイズ</td><td>ドライ（Aハイ等、レンジ優位が大きい）</td></tr>
+          <tr><td><strong>25%</strong></td><td>投資を抑えながら弱い手にもコールしてもらう</td><td>ドライなペアボードなど</td></tr>
+          <tr><td><strong>33%</strong></td><td>レンジ優位を利用し、広い範囲のハンドで小さく打つ</td><td>ドライなAハイなど</td></tr>
           <tr><td><strong>60〜66%</strong></td><td>バリュー＋ドローの両方から取る標準の強めサイズ</td><td>ウェット（ドローが多い）</td></tr>
           <tr><td><strong>80%</strong></td><td>強いバリューと保護。相手のドローに高く払わせる</td><td>非常にウェット</td></tr>
           <tr><td><strong>120%</strong></td><td>オーバーベット。ナッツ級とブラフに絞った偏った（ポラライズした）レンジ用</td><td>自分のレンジにだけナッツが多いボード</td></tr>
@@ -427,7 +471,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <ul class="tight">
         <li><strong>ドライなボード</strong>（例：A♠7♦2♣）は手が変わりにくいので小さく（25〜33%）、広いレンジで頻繁に打ちます。</li>
         <li><strong>ウェットなボード</strong>（例：9♠8♠6♦）はドローが多く、手が逆転しやすいので大きく（60〜80%）打ち、選んだ強いハンド中心に組み立てます。</li>
-        <li>コール判断は<strong>ポットオッズ</strong>が基準：コール額 ÷（コール後のポット）が必要勝率。これを下回るエクイティしかなければフォールドです。フロップ練習モードで繰り返し出題します。</li>
+        <li>フロップのコール問題では相手の手札を指定し、コール後は全員がリバーまでチェック、レーキはゼロとします。この条件で損益がゼロになる<strong>必要エクイティ</strong>は「コール額 ÷ コール後のポット」。引き分けの取り分を含む実際のエクイティがこれを上回れば、フォールドよりコールの期待値が高くなります。</li>
       </ul>
     </div>
 
@@ -438,9 +482,9 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <li><span class="tag">主資料 6-max</span><strong>Sharkling のプリフロップ・ソルバーチャート</strong>（solver-core エンジンによる解、100bb・6-maxキャッシュ）。オープン率は UTG 16.6% / MP 21.5% / CO 29.6% / BTN 49.3% / SB 40.6%（出典公表値）。混合ハンドは「87o:0.22」のような頻度表記をそのまま採用しています（例：BTNの87oはレイズ22%）。</li>
         <li><span class="tag">主資料 9-max</span><strong>PokerMadman の公開スターティングハンドチャート</strong>（100bb・純粋戦略：レンジ内＝レイズ、レンジ外＝フォールド）。UTG 11.0% / UTG+1 12.4% / LJ 19.5% / BTN 44.8% 等、レンジ表記とコンボ数が明示された資料です。混合頻度は出典にないため作っていません。本アプリの「MP」は出典のUTG+2、「MP+1」はLJに対応します。</li>
         <li><span class="tag">照合資料</span>GTO Mentor の100bb 6-maxチャートでは UTG 17% / BTN 35.1%、BTNの87oはレイズ10%と、主資料とは数値が割れます。ソルバーの前提（レーキ設定やゲームツリー）が違えば解も変わるためで、本アプリは混在を避けて Sharkling に統一しています。</li>
-        <li><span class="tag">前提</span>有効スタック100BB、オープンサイズはチャート前提の2.5BB（SBは3BB）。以前あった「オープンサイズでレンジを自動調整」「タイト／ルーズのプリセット倍率」は、出典にない加工だったため廃止しました。</li>
-        <li><span class="tag">SBのリンプ</span>主資料のSBチャートはレイズレンジのみで、リンプを含む混合戦略は別チャート扱いです。本アプリではSBもレイズ／フォールドで判定します。</li>
-        <li><span class="tag">対象外</span>ヘッズアップと Vs Open（オープンへの対応）は、全ハンドの頻度を確認できる一次資料を確保できなかったため出題しません。推測で頻度は作りません。フロップ練習はソルバー頻度ではなく、ポットオッズ計算に基づく推奨アクション（純粋戦略）として提示しています。</li>
+        <li><span class="tag">前提</span>開始時の有効スタックは100BB。練習のオープンサイズは通常2.5BB、SBは3BBです。サイズを変えても同じ掲載レンジでアクションを採点します。</li>
+        <li><span class="tag">SBのリンプ</span>Sharklingの6-max SBはレイズ頻度のみ掲載しています。練習では「レイズ」と「レイズしない（リンプまたはフォールド）」の2択です。PokerMadmanの9-max SBはレイズ／フォールドのチャートです。</li>
+        <li><span class="tag">対象範囲</span>プリフロップは6-max・9-maxのRFIを扱います。フロップのコールとフォールドは指定された手札での期待値を比べて採点し、ベットサイズは設問で指定した方針に合うかを採点します。</li>
         <li><span class="tag">セル編集</span>レンジ表であなたが編集した頻度は、出典値に対するあなた自身の調整として金枠で表示され、練習の判定にも反映されます。</li>
       </ul>
       <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。</p>
@@ -451,7 +495,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <p>出典チャートは「相手も最適に打つ」前提の出発点です。実際のライブでは相手はルーズでパッシブなことが多く、調整が利益になります。このアプリでは、出典値を勝手に加工する自動調整はせず、調整はあなたの手に委ねます。</p>
       <ul class="tight">
         <li><span class="tag">セル編集</span>レンジ表のセルをタップして個別ハンドの頻度を変更（練習にも反映）。「このカジノはBTNが広すぎる」など、現場の傾向を自分のレンジに焼き込めます。編集したセルは金枠で表示され、出典値と区別できます。</li>
-        <li><span class="tag">サイズ</span>実戦で3〜4BBに大きく開ける判断自体は「ライブの鉄則」の通りですが、その場合の正解頻度は2.5BB前提のチャートとは別解になります。本アプリの判定はチャート前提（2.5BB）で統一し、サイズ違いの頻度は推測で作りません。</li>
+        <li><span class="tag">サイズ</span>サイズを変えると、相手がコールするときの価格も変わります。練習の頻度は各資料の掲載値で、実戦のサイズごとのオープン率は別途検討が必要です。</li>
       </ul>
     </div>
   </section>
@@ -461,10 +505,10 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
     <h2>成績（このセッション）</h2>
     <p class="small">成績はこの端末のこのセッション内だけに保持されます（サーバー送信なし）。</p>
     <div id="posStats"></div>
-    <h3 style="margin-top:18px">間違えたハンド</h3>
-    <div id="missList"><p class="small">まだミスはありません。</p></div>
+    <h3 style="margin-top:18px">間違えたRFIハンド</h3>
+    <div id="missList"><p class="small">RFIのミスはまだありません。</p></div>
     <div style="height:12px"></div>
-    <button class="widebtn" id="reviewBtn">ミスだけ復習する</button>
+    <button class="widebtn" id="reviewBtn">RFIのミスを復習する</button>
     <div style="height:10px"></div>
     <button class="ghostbtn" id="clearStats">成績をリセット</button>
   </section>
@@ -480,9 +524,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
    Frequencies are the published values of the primary sources,
    transcribed verbatim - never reconstructed by a strength model.
    6-max: Sharkling preflop solver charts (solver-core engine, 100bb
-   6-max cash). Notation "87o:0.22" = raise 22%, rest fold; unlisted
-   hands fold. The SB chart is the raising range only (the source
-   treats the SB limp strategy as a separate chart).
+   6-max cash). Notation "87o:0.22" = raise 22%. At SB the source
+   supplies only the raising range; the remainder may limp or fold.
    9-max: PokerMadman starting-hands chart (100bb, pure strategy).
    "+"/"-" notation expanded as published; in-range = raise 100%.
    App seat MP = source UTG+2, MP+1 = source LJ. Fetched 2026-11-28. */
@@ -577,61 +620,57 @@ function openPct(pos){
   return s/1326*100;
 }
 
-/* ================= Flop scenario bank =================
-   Each: board, hero, situation text, and either action freqs or a
-   bet-size question using the 25/33/66/80/120 system. */
+/* Flop templates. Pot = start-of-street BB; amounts are new chips added.
+   Showdown counts enumerate unordered turn/river pairs with the listed hands known. */
 var FLOP_SPOTS=[
- {board:["A♠","7♦","2♣"],hero:["K♠","K♦"],street:"フロップ",players:"ヘッズアップ",stack:"95BB",pot:18,bet:0,
+ {board:["A♠","7♦","2♣"],hero:["K♠","K♦"],street:"フロップ",stackBB:95,potBB:6,
   streetActions:[{pos:"BB",action:"check"}],
-  type:"size",q:"あなたはプリフロップレイザー。ドライなAハイボードでCBを打ちます。推奨サイズは？",
-  answer:33,explain:"A♠7♦2♣は非常にドライで、相手のレンジにヒットが少なく、あなたのレンジ優位が大きいボード。小さい33%のレンジベットでレンジ全体を打ち、安くプレッシャーをかけ続けるのが標準です。",
-  sub:"サイズ体系：ドライ＝25〜33%で広く／ウェット＝60〜80%で強く選んで打つ。"},
- {board:["9♠","8♠","6♦"],hero:["A♠","5♠"],street:"フロップ",players:"ヘッズアップ",stack:"88BB",pot:22,bet:0,
+  type:"size",acceptedSizes:[25,33],
+  q:"あなたはプリフロップレイザーです。ドライなAハイで広いレンジからCBを打ち、投資をポットの3分の1以内に抑える方針です。条件に合うサイズは？",
+  explain:"この方針なら25%と33%のどちらも使えます。A♠7♦2♣でKKはAのワンペアに負けているため、大きなポットを作らずに相手の弱いハンドにプレッシャーをかけます。"},
+ {board:["9♠","8♠","6♦"],hero:["A♠","5♠"],street:"フロップ",stackBB:88,potBB:7,
   streetActions:[{pos:"BB",action:"check"}],
-  type:"size",q:"あなたはプリフロップレイザー。ナッツフラッシュドロー＋ガットショットです。推奨サイズは？",
-  answer:66,explain:"9♠8♠6♦は極めてウェットでドローが大量にあるボード。強いドローは大きい66%前後で打ち、完成時のバリューとフォールドエクイティの両方を最大化します。小さく打つと相手に安くドローを引かれてしまいます。",
-  sub:"サイズ体系：ウェットなボードでは60〜80%が標準。ドローに正しい値段を払わせることが目的です。"},
- {board:["Q♥","Q♦","5♣"],hero:["A♣","K♣"],street:"フロップ",players:"3人（マルチウェイ）",stack:"100BB",pot:26,bet:0,
+  type:"size",acceptedSizes:[66,80],
+  q:"ナッツフラッシュドローとガットショットでセミブラフします。ポットの半分を超え、ポット未満に収める方針に合うサイズは？",
+  explain:"66%と80%のどちらもこの条件を満たします。相手にフォールドを促しつつ、コールされてもスペードや7で強い役を作れるハンドです。"},
+ {board:["Q♥","Q♦","5♣"],hero:["A♣","K♣"],street:"フロップ",stackBB:100,potBB:9,
   streetActions:[{pos:"BB",action:"check"},{pos:"CO",action:"check"}],
-  type:"size",q:"ペアボードのマルチウェイ。BBとCOがチェックで回してきました。あなたはAハイです。推奨サイズは？",
-  answer:25,explain:"ペアボードはドライで手が変わりにくく、マルチウェイでは小さく25%で十分にプレッシャーがかかります。大きく打つのはトリップス以上の偏ったレンジだけ。Aハイなら最小サイズでレンジ全体を打つ設計が標準です。",
-  sub:"サイズ体系：25%はドライ／ペアボード用の最小サイズ。マルチウェイほどサイズは小さく、頻度も絞ります。"},
- {board:["K♠","Q♠","J♦","2♣"],hero:["A♦","T♦"],street:"ターン",players:"ヘッズアップ",stack:"70BB",pot:60,bet:0,
+  type:"size",acceptedSizes:[25,33],
+  q:"BBとCOがチェックしました。このペアボードで小さくベットする方針とします。ポットの3分の1以内に収まるサイズは？",
+  explain:"25%と33%はいずれも、この場面で指定した小さいベットです。実戦でベット自体を選ぶかは、Qを持ちうる相手が2人いることも考慮して決めます。"},
+ {board:["K♠","Q♠","J♦"],hero:["A♦","T♦"],street:"フロップ",stackBB:70,potBB:20,
   streetActions:[{pos:"BB",action:"check"}],
-  type:"size",q:"あなたはナッツストレートを持っています。相手のレンジにも強い手が多いボード。推奨サイズは？",
-  answer:120,explain:"自分だけがナッツを持ちやすいボードでは、120%のオーバーベットで強い相手から最大限に取ります。オーバーベットは「ナッツ級かブラフか」の偏ったレンジ専用のサイズで、レンジ全体で使うものではありません。",
-  sub:"サイズ体系：120%＝ポラライズ（偏った）レンジ専用。ナッツ優位が明確なときだけ使います。"},
- {board:["J♠","T♠","4♣"],hero:["K♠","Q♦"],street:"フロップ",players:"ヘッズアップ",stack:"92BB",pot:30,bet:20,
-  streetActions:[{pos:"BB",action:"bet",amount:20}],
-  type:"act",q:"BBがポット$30に$20ベットし、現在のポットは$50。あなたはオープンエンド＋オーバーカード2枚（約15アウト相当、勝率約54%※ラフ計算）です。",
-  answer:"call",grades:{call:"good",raise:"ok",fold:"bad",allin:"bad"},need:29,equity:54,
-  explain:"コールに必要な勝率は 20÷(50+20)＝約29%（50はベット後の現在のポット）。あなたのエクイティは約54%で大きく上回るためフォールドは論外。コールが本線で、相手を降ろすレイズも一部混ぜるのがGTO的な構成です。",
-  sub:"ポットオッズ＝コール額 ÷ コール後のポット。必要勝率をエクイティが上回ればコールが利益的です。"},
- {board:["8♥","5♥","2♦"],hero:["A♥","9♥"],street:"フロップ",players:"ヘッズアップ",stack:"85BB",pot:24,bet:16,
-  streetActions:[{pos:"BB",action:"bet",amount:16}],
-  type:"act",q:"BBがポット$24に$16ベットし、現在のポットは$40。あなたはナッツフラッシュドロー（9アウト、ターンまでの勝率約19%、リバーまで約35%）です。",
-  answer:"call",grades:{call:"good",raise:"ok",fold:"bad",allin:"bad"},need:29,equity:35,
-  explain:"必要勝率は 16÷(40+16)＝約29%（40はベット後の現在のポット）。このストリート単体では19%ですが、完成時のインプライドオッズを含めればコールが十分利益的。時々レイズしてドロー全体のバランスを取るのが標準です。",
-  sub:"ドローは「今の勝率＋完成時に取れる額（インプライドオッズ）」で判断します。"},
- {board:["A♦","9♣","3♠"],hero:["K♦","Q♦"],street:"フロップ",players:"3人（マルチウェイ）",stack:"100BB",pot:36,bet:24,
-  streetActions:[{pos:"BB",action:"bet",amount:24},{pos:"UTG",action:"fold"},{pos:"MP",action:"fold"},{pos:"CO",action:"call",amount:24}],
-  type:"act",q:"BBがポット$36に$24ベット、UTG・MPがフォールド、COが$24コールして現在のポットは$84。あなたはバックドアのみのKハイ（実質勝率約10%）です。",
-  answer:"fold",grades:{fold:"good",call:"bad",raise:"bad",allin:"bad"},need:22,equity:10,
-  explain:"必要勝率は 24÷(84+24)＝約22%（84はBBのベットとCOのコールを含めた現在のポット）で、あなたの勝率は約10%。BBのベットにCOがコールまでしているマルチウェイで、少なくとも一方がAを持っている可能性も高く、コールは大きくマイナスです。素直にフォールドが正解です。",
-  sub:"「なんとなくコール」は低レート最大のリーク。必要勝率と自分のエクイティを比べる習慣を。"},
- {board:["T♣","9♦","2♠"],hero:["J♣","J♦"],street:"フロップ",players:"ヘッズアップ",stack:"60BB",pot:40,bet:32,
-  streetActions:[{pos:"BB",action:"bet",amount:32}],
-  type:"act",q:"BBがポット$40に$32（80%ポット）ベットし、現在のポットは$72。あなたはオーバーペアJJです。",
-  answer:"call",grades:{call:"good",raise:"ok",fold:"bad",allin:"bad"},need:31,
-  explain:"必要勝率は 32÷(72+32)＝約31%（72はベット後の現在のポット）。80%はウェット寄りボードでの強いサイズですが、JJは相手のバリューレンジ（TT、99、セット、ツーペア）に一部負けるものの、ドローやワンペアにも大きく勝っています。コール本線で、レイズは相手をドローだけに絞ってしまうため少数です。",
-  sub:"大きなベットへの対応は「自分の手が相手のバリューとブラフのどちらに勝っているか」で決まります。"}
+  type:"size",acceptedSizes:[120],
+  q:"ナッツストレートで、強いハンドとブラフに絞ったオーバーベットを使う方針です。現在のポットを超えるサイズは？",
+  explain:"この選択肢では120%がオーバーベットです。ATはフロップ時点のナッツで、この方針ではバリューベットに使えます。実戦で得られる額は相手がどの手でコールするかに左右されます。"},
+ {board:["J♠","T♠","4♣"],hero:["K♠","Q♦"],street:"フロップ",stackBB:92,potBB:9,
+  streetActions:[{pos:"BB",action:"bet",amountBB:6}],
+  type:"act",showdown:{opponents:{BB:["Q♥","J♥"]},wins:427,ties2:24,ties3:0,runouts:990},
+  explain:"KQはAか9でストレートを作れます。Qだけを引くと相手のQJも強くなります。この相手とのショーダウンでは、引き分けの取り分も含めるとコールに必要な取り分を上回ります。"},
+ {board:["8♥","5♥","2♦"],hero:["A♥","9♥"],street:"フロップ",stackBB:85,potBB:12,
+  streetActions:[{pos:"BB",action:"bet",amountBB:8}],
+  type:"act",showdown:{opponents:{BB:["T♣","T♠"]},wins:467,ties2:0,ties3:0,runouts:990},
+  explain:"ナッツフラッシュを完成させるほか、AのペアなどでTTを逆転することもあります。フラッシュを作る確率と、リバーでポットを取る確率は異なります。"},
+ {board:["A♦","9♣","3♠"],hero:["K♦","Q♦"],street:"フロップ",stackBB:100,potBB:12,
+  streetActions:[{pos:"BB",action:"bet",amountBB:8},{pos:"UTG",action:"fold"},{pos:"MP",action:"fold"},{pos:"CO",action:"call",amountBB:8}],
+  type:"act",showdown:{opponents:{BB:["A♥","J♥"],CO:["9♠","8♠"]},wins:67,ties2:0,ties3:0,runouts:903},
+  explain:"COのコール分もポットに含めます。BBはAのペア、COは9のペアを持っていて、KかQを1枚引くだけではBBに届きません。両者に勝つ組み合わせは限られます。"},
+ {board:["T♣","9♦","2♠"],hero:["J♣","J♦"],street:"フロップ",stackBB:60,potBB:15,
+  streetActions:[{pos:"BB",action:"bet",amountBB:12}],
+  type:"act",showdown:{opponents:{BB:["A♣","T♥"]},wins:790,ties2:0,ties3:0,runouts:990},
+  explain:"JJは相手のTのペアを上回っています。相手がAやTで逆転する展開も含めてリバーまで数えると、このベットをコールするための取り分を確保できます。"}
 ];
 
 /* ================= Helpers ================= */
 function $(id){return document.getElementById(id);}
+function stakesSB(){ return state.stakes==="13"?1:2; }
 function stakesBB(){ return state.stakes==="13"?3:5; }
 function stakesLabel(){ return state.stakes==="13"?"$1/$3":"$2/$5"; }
-function sizeDollars(){ var d=state.openSize*stakesBB(); return "$"+(d%1?d.toFixed(1):d); }
+function blindPot(){ return stakesSB()+stakesBB(); }
+function postedBlind(pos){ return pos==="SB"?stakesSB():pos==="BB"?stakesBB():0; }
+function openSizeFor(pos){ return pos==="SB"?3:state.openSize; }
+function openSizeLabel(pos){ var bb=openSizeFor(pos); return bb+"BB（$"+(bb*stakesBB())+"）"; }
+function raiseOnlySb(pos){ return state.format==="6max"&&pos==="SB"; }
 function cardHTML(rank,suit,cls){
   var red=suit==="♥"||suit==="♦";
   return '<div class="pcard '+(red?"red":"")+' '+(cls||"")+'"><span class="r">'+rank+'</span><span class="s">'+suit+'</span></div>';
@@ -650,12 +689,78 @@ function drawCards(){
   return [deck[0],deck[1]];
 }
 function premiseNoteText(){
-  return "頻度は出典チャートの実数値をそのまま使っています（6-max＝Sharkling ソルバーチャート／9-max＝PokerMadman、100BB・オープン2.5BB前提）。サイズや倍率による自動調整はしません。出典・前提の詳細は「学ぶ」タブ、ライブ実戦のサイズ判断（3BB以上）もそちらの解説を参照してください。";
+  return "RFIは100BBの公開チャート（6-max＝Sharkling、9-max＝PokerMadman）を使います。練習のオープン額は通常2.5BB、SBは3BB。セルを編集したハンドは、その頻度で採点します。";
 }
 
 /* ================= Quiz ================= */
 var cur=null; /* {mode,heroPos,villainPos,cards,hk,spot,freqs} */
 var answered=false;
+
+var HINT_STORAGE_KEY="nlh-poker-trainer.math-hints.v1";
+var hintInputs={odds:"hintOdds",equity:"hintEquity",ev:"hintEv"};
+var hintTiming={odds:"after",equity:"after",ev:"after"};
+
+function wireMathHints(){
+  var saved={};
+  try{ saved=JSON.parse(localStorage.getItem(HINT_STORAGE_KEY))||{}; }catch(e){}
+  Object.keys(hintInputs).forEach(function(key){
+    if(["after","always","never"].includes(saved[key])) hintTiming[key]=saved[key];
+    var input=$(hintInputs[key]);
+    input.value=hintTiming[key];
+    input.onchange=function(){
+      hintTiming[key]=input.value;
+      try{ localStorage.setItem(HINT_STORAGE_KEY,JSON.stringify(hintTiming)); }catch(e){}
+      renderMathHints();
+    };
+  });
+}
+function hintVisible(key){
+  return hintTiming[key]==="always" || (hintTiming[key]==="after" && answered);
+}
+function flopCallMetrics(spot){
+  var call=flopCallAmount(spot);
+  if(!call) return null;
+  var pot=flopCurrentPot(spot), finalPot=pot+call, model=spot.showdown;
+  var equity=model && model.runouts>0 ? (model.wins+model.ties2/2+model.ties3/3)/model.runouts : null;
+  return {pot:pot,call:call,finalPot:finalPot,required:call/finalPot,equity:equity,
+    ev:equity===null ? null : equity*finalPot-call};
+}
+function renderMathHints(){
+  var slot=$(answered?"feedbackHints":"questionHints"), panel=$("mathHints");
+  if(panel.parentNode!==slot) slot.appendChild(panel);
+  var spot=cur.spot, metrics=cur.mode==="flop" && spot.type==="act" ? flopCallMetrics(spot) : null;
+  var showOdds=!!metrics && hintVisible("odds");
+  var showEquity=!!metrics && metrics.equity!==null && hintVisible("equity");
+  var showEv=!!metrics && metrics.ev!==null && hintVisible("ev");
+  $("oddsHint").hidden=!showOdds;
+  $("equityHint").hidden=!showEquity;
+  $("evHint").hidden=!showEv;
+  $("oddsValue").textContent=showOdds ? (metrics.pot/metrics.call).toFixed(2)+" 対 1" : "";
+  $("oddsCalc").textContent=showOdds ? "必要EQT "+(metrics.required*100).toFixed(1)+"%（コール額 $"+metrics.call+" ÷ コール後のポット $"+metrics.finalPot+"）。" : "";
+  $("equityValue").textContent=showEquity ? (metrics.equity*100).toFixed(1)+"%" : "";
+  $("equityCalc").textContent=showEquity ? "ターン・リバーの全 "+spot.showdown.runouts+" 通りでのポットの取り分。引き分けは勝者の人数で等分します。" : "";
+  var evText="";
+  if(showEv){
+    var sign=metrics.ev>0?"+":metrics.ev<0?"−":"";
+    evText=sign+"$"+Math.abs(metrics.ev).toFixed(2)+"（"+sign+(Math.abs(metrics.ev)/stakesBB()).toFixed(2)+" BB）";
+  }
+  $("evValue").textContent=evText;
+  var note="";
+  if(cur.mode==="rfi"){
+    note="RFIではオープン頻度を学びます。計算ヒントは、相手の手を指定したフロップのコール問題で使えます。";
+  }else if(!metrics){
+    note="ここではチェックを受けてベットサイズを選びます。計算ヒントはコール額と相手の手を指定した問題で使えます。";
+  }else if(metrics.equity===null && (hintVisible("equity")||hintVisible("ev"))){
+    note="EQTとコールEVを求めるには、相手のハンドまたはレンジが必要です。";
+  }else if(answered && (showEquity||showEv)){
+    var hands=Object.entries(spot.showdown.opponents).map(function(entry){return entry[0]+" "+entry[1].join(" ");});
+    note="固定ハンド "+hands.join(" ／ ")+"。コール後は全員がリバーまでチェックし、レーキはゼロとします。";
+  }else if(!answered && !showOdds && !showEquity && !showEv && Object.values(hintTiming).includes("after")){
+    note="回答後に計算結果を表示します。";
+  }
+  $("hintContext").hidden=!note;
+  $("hintContext").textContent=note;
+}
 
 function pickPosition(){
   var pos=FORMATS[state.format].positions;
@@ -669,8 +774,12 @@ function newQuestion(){
   var mode=state.mode;
   if(state.review&&reviewQueue.length&&mode==="rfi"){
     var item=reviewQueue.shift();
-    cur={mode:"rfi",heroPos:item.pos,hk:item.hk,cards:item.cards||drawCards()};
-    if(handKeyFromCards(cur.cards[0],cur.cards[1])!==cur.hk) cur.cards=null;
+    state.format=item.format;
+    state.stakes=item.stakes;
+    segSet("segFormat","data-f",item.format);
+    segSet("segStakes","data-s",item.stakes);
+    cur={mode:"rfi",heroPos:item.pos,hk:item.hk,cards:item.cards&&item.cards.slice()};
+    if(cur.cards&&handKeyFromCards(cur.cards[0],cur.cards[1])!==cur.hk) cur.cards=null;
   }else{
     state.review=false;
     if(mode==="flop"){
@@ -681,9 +790,6 @@ function newQuestion(){
       cur={mode:"rfi",heroPos:hp,cards:cds,hk:handKeyFromCards(cds[0],cds[1])};
     }
   }
-  if(cur.mode==="flop"){
-    cur.flopVillains=flopStillIn(cur.spot);
-  }
   cur.stacks=genStacks();
   renderQuestion();
 }
@@ -691,46 +797,43 @@ function newQuestion(){
 /* ---- flop scenario derivation: everything shown (pot, players left,
    call amount, required equity, effective stack) is recomputed from the
    spot's streetActions so the table, the history line and the math can
-   never disagree. spot.pot is the pot at the START of the street. ---- */
-var POSTFLOP_ORDER=["SB","BB","UTG","UTG+1","MP","MP+1","HJ","CO","BTN"];
+   never disagree. Pots, wagers and stacks in the bank are in BB. ---- */
 function streetActions(spot){ return (spot&&spot.streetActions)||[]; }
 function flopStillIn(spot){
-  var out=[];
-  streetActions(spot).forEach(function(a){ if(a.action!=="fold"&&out.indexOf(a.pos)<0) out.push(a.pos); });
-  return out;
+  var active=new Set();
+  streetActions(spot).forEach(function(a){ if(a.action==="fold") active.delete(a.pos); else active.add(a.pos); });
+  return Array.from(active);
 }
 function flopCurrentPot(spot){
-  var s=spot.pot;
-  streetActions(spot).forEach(function(a){ s+=a.amount||0; });
-  return s;
+  var totalBB=spot.potBB;
+  streetActions(spot).forEach(function(a){ totalBB+=a.amountBB||0; });
+  return totalBB*stakesBB();
 }
 function flopCallAmount(spot){
-  var lvl=0;
-  streetActions(spot).forEach(function(a){ if(a.amount&&a.amount>lvl) lvl=a.amount; });
-  return lvl;
-}
-function flopNeed(spot){
-  var call=flopCallAmount(spot);
-  if(!call) return spot.need||0;
-  return Math.round(call/(flopCurrentPot(spot)+call)*100);
+  /* In these templates BTN faces one opening bet and has yet to act.
+     A caller adds to the pot at the same price. */
+  var bet=streetActions(spot).find(function(a){return a.action==="bet";});
+  return bet?bet.amountBB*stakesBB():0;
 }
 function flopRemaining(spot){ return flopStillIn(spot).length+1; } /* + hero */
 var ACTION_HISTORY_JP={bet:"ベット",call:"コール",raise:"レイズ",fold:"フォールド",check:"チェック"};
 function genStacks(){
   var pos=FORMATS[state.format].positions, st={};
   if(cur.mode!=="flop"){
-    /* RFI frequencies are the published 100bb charts: every seat 100BB,
-       so the displayed stacks and the 100BB premise always agree. */
+    /* All seats start with 100BB. The table subtracts the posted
+       blinds to show the chips each player still has behind. */
     pos.forEach(function(p){ st[p]=100; });
     return st;
   }
-  var heroStack=parseInt(cur.spot.stack,10)||100, still=flopStillIn(cur.spot);
-  pos.forEach(function(p){ st[p]=55+Math.floor(Math.random()*106); }); /* folded seats: display only */
-  st[cur.heroPos]=heroStack;
-  /* Effective stack = min(hero, each opponent still in). Keep every
-     opponent still in at >= hero stack so the effective stack shown
-     (spot.stack) is exactly that minimum. */
-  still.forEach(function(p){ if(p!==cur.heroPos) st[p]=heroStack+Math.floor(Math.random()*61); });
+  var heroStack=cur.spot.stackBB;
+  var flopSeats=streetActions(cur.spot).map(function(a){return a.pos;});
+  /* These are chips behind at BTN's decision. Everyone who saw the
+     flop covers BTN, so the opening SPR also holds for every opponent. */
+  pos.forEach(function(p){
+    if(p===cur.heroPos) st[p]=heroStack;
+    else if(flopSeats.includes(p)) st[p]=heroStack+Math.floor(Math.random()*61);
+    else st[p]=55+Math.floor(Math.random()*106);
+  });
   return st;
 }
 function seatCoords(){
@@ -753,9 +856,8 @@ function seatState(p){
     streetActions(cur.spot).forEach(function(a){ if(a.pos===p) act=a; });
     if(act){
       if(act.action==="fold") return {cls:"folded",status:"フォールド"};
-      if(act.action==="bet") return {cls:"villain",status:"ベット $"+act.amount};
-      if(act.action==="call") return {cls:"villain caller",status:"コール $"+act.amount};
-      if(act.action==="raise") return {cls:"villain",status:"レイズ $"+act.amount};
+      if(act.action==="bet") return {cls:"villain",status:"ベット $"+(act.amountBB*stakesBB())};
+      if(act.action==="call") return {cls:"villain caller",status:"コール $"+(act.amountBB*stakesBB())};
       if(act.action==="check") return {cls:"inhand",status:"チェック"};
     }
     return {cls:"folded",status:"フォールド"};
@@ -768,10 +870,12 @@ function renderSeats(){
   $("ovalWrap").classList.toggle("nine",pos.length===9);
   pos.forEach(function(p){
     var c=coords[p], st=seatState(p), stack=(cur.stacks&&cur.stacks[p])||100;
+    var dollars=stack*stakesBB()-(cur.mode==="rfi"?postedBlind(p):0);
+    var behindBB=Number((dollars/stakesBB()).toFixed(2));
     html+='<div class="pseat '+st.cls+'" style="left:'+c.x.toFixed(1)+'%;top:'+c.y.toFixed(1)+'%">'+
       '<div class="avatar">'+(p===cur.heroPos?"★":'<span class="backs"><i></i><i></i></span>')+'</div>'+
       '<div class="pinfo"><span class="ppos">'+p+(p===cur.heroPos?"（あなた）":"")+'</span>'+
-      '<span class="pstack">'+stack+'BB ・ $'+(stack*stakesBB())+'</span></div>'+
+      '<span class="pstack">'+behindBB+'BB ・ $'+dollars+'</span></div>'+
       (st.status?'<span class="pstatus">'+st.status+'</span>':"")+'</div>';
   });
   $("seatLayer").innerHTML=html;
@@ -786,9 +890,9 @@ function renderSeats(){
        any caller/raiser), placed well inside the felt toward the centre
        so it cannot sit on a neighbouring seat's label */
     streetActions(cur.spot).forEach(function(a){
-      if(!a.amount||!coords[a.pos]) return;
+      if(!a.amountBB||!coords[a.pos]) return;
       var w=coords[a.pos];
-      chips+='<div class="betchip" style="left:'+(w.x+(50-w.x)*0.44).toFixed(1)+'%;top:'+(w.y+(50-w.y)*0.44).toFixed(1)+'%">$'+a.amount+'</div>';
+      chips+='<div class="betchip" style="left:'+(w.x+(50-w.x)*0.44).toFixed(1)+'%;top:'+(w.y+(50-w.y)*0.44).toFixed(1)+'%">$'+(a.amountBB*stakesBB())+'</div>';
     });
   }
   $("chipLayer").innerHTML=chips;
@@ -799,8 +903,9 @@ function renderActionHistory(){
   var el=$("actionHistory"); if(!el) return;
   var parts=[];
   if(cur.mode==="flop"&&cur.spot){
+    parts.push("開始ポット $"+(cur.spot.potBB*stakesBB()));
     streetActions(cur.spot).forEach(function(a){
-      parts.push(a.pos+" "+ACTION_HISTORY_JP[a.action]+(a.amount?" $"+a.amount:""));
+      parts.push(a.pos+" "+ACTION_HISTORY_JP[a.action]+(a.amountBB?" $"+(a.amountBB*stakesBB()):""));
     });
   }else{
     var pos=FORMATS[state.format].positions, hi=pos.indexOf(cur.heroPos);
@@ -812,22 +917,22 @@ function renderActionHistory(){
 }
 function renderQuestion(){
   var meta=[], spot=cur.spot;
+  $("sizeNote").textContent=cur.mode==="flop"?"ベットを受けた場面ではコールとフォールドを比較します。サイズ問題では、指定された方針に合うベット額を選びます。":premiseNoteText();
   if(cur.mode==="flop"&&spot){
     var cp=flopCurrentPot(spot), callAmt=flopCallAmount(spot), rem=flopRemaining(spot);
-    var effBB=parseInt(spot.stack,10)||100;
-    var spr=(effBB*stakesBB()/cp).toFixed(1);
+    var spr=(spot.stackBB/spot.potBB).toFixed(1);
     meta.push("ストリート："+spot.street);
     meta.push("残り："+(rem===2?"ヘッズアップ":rem+"人（マルチウェイ）"));
-    meta.push("有効スタック："+spot.stack);
+    meta.push("有効スタック："+spot.stackBB+"BB");
     meta.push("ポット：$"+cp+(callAmt?" ／ コール額：$"+callAmt:""));
-    meta.push("SPR："+spr);
+    meta.push("フロップ開始時SPR："+spr);
     meta.push(stakesLabel()+" キャッシュ");
   }else{
     meta.push("プリフロップ");
-    meta.push("全員フォールドであなたへ");
+    meta.push(cur.heroPos==="UTG"?"最初のアクション":"前の席は全員フォールド");
     meta.push("あなた："+cur.heroPos);
-    meta.push("オープンサイズ："+(cur.heroPos==="SB"?"3BB（$"+(3*stakesBB())+"）":state.openSize+"BB（"+sizeDollars()+"）"));
-    meta.push("有効スタック：100BB");
+    meta.push("練習のオープン額："+openSizeLabel(cur.heroPos));
+    meta.push("開始時の有効スタック：100BB");
     meta.push(stakesLabel()+" キャッシュ");
   }
   $("sitMeta").innerHTML=meta.map(function(m,i){
@@ -841,7 +946,7 @@ function renderQuestion(){
   }else{
     $("boardLabel").textContent="";
     $("boardRow").innerHTML='<div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div>';
-    $("potLine").innerHTML="ポット 1.5BB（ブラインド）";
+    $("potLine").textContent="ポット $"+blindPot()+"（SB $"+stakesSB()+" ＋ BB $"+stakesBB()+"）";
   }
   var cards=cur.cards;
   if(!cards){ /* review item without stored cards: synthesize display from hk */
@@ -851,6 +956,8 @@ function renderQuestion(){
   $("heroCards").innerHTML=cards.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
   $("heroLabel").innerHTML=cur.hk+' <span class="small">'+(cur.hk.length===2?"ポケットペア":cur.hk[2]==="s"?"スーテッド":"オフスート")+"</span>";
   renderActionHistory();
+  $("rangeToggle").hidden=cur.mode!=="rfi";
+  renderMathHints();
   /* actions */
   var ar=$("actionRow"), sr=$("sizeRow");
   ar.style.display=""; sr.style.display="none"; ar.innerHTML=""; sr.innerHTML="";
@@ -865,20 +972,29 @@ function renderQuestion(){
       sr.appendChild(b);
     });
   }else if(cur.mode==="flop"&&spot){
-    $("qText").textContent=spot.q;
+    var opponents=spot.showdown&&spot.showdown.opponents||{};
+    var hands=Object.keys(opponents).map(function(p){return p+" は "+opponents[p].join("");});
+    var matchup=hands.length?hands.join("、")+" とします。":"相手の手は未指定です（採点対象外）。";
+    $("qText").textContent=matchup+"コール後は全員がリバーまでチェックし、レーキはありません。コールとフォールドのどちらを選びますか？";
     ar.className="actions four";
     ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
-      '<button class="a-call" data-a="call">コール<span class="sub">$'+spot.bet+'</span></button>'+
-      '<button class="a-raise" data-a="raise">レイズ<span class="sub">額を選ぶ</span></button>'+
-      '<button class="a-allin" data-a="allin">オールイン<span class="sub">ジャム</span></button>';
+      '<button class="a-call" data-a="call">コール<span class="sub">$'+flopCallAmount(spot)+'</span></button>'+
+      '<button class="a-raise" data-a="raise">レイズ額を見る<span class="sub">採点対象外</span></button>'+
+      '<button class="a-allin" data-a="allin">オールイン額を見る<span class="sub">採点対象外</span></button>';
     bindActions();
   }else{
-    $("qText").textContent="全員フォールド。あなたが最初にアクションします。";
-    ar.className="actions four";
-    ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
-      '<button class="a-call" data-a="call">リンプ<span class="sub">1BBでコール参加</span></button>'+
-      '<button class="a-raise" data-a="raise">レイズ<span class="sub">額を選ぶ</span></button>'+
-      '<button class="a-allin" data-a="allin">オールイン<span class="sub">100BBジャム</span></button>';
+    var raiseButton='<button class="a-raise" data-a="raise">レイズ<span class="sub">額を選ぶ</span></button>';
+    if(raiseOnlySb(cur.heroPos)){
+      $("qText").textContent="SBのレイズレンジに入りますか？";
+      ar.className="actions";
+      ar.innerHTML='<button class="a-fold" data-a="nonraise">レイズしない<span class="sub">リンプまたはフォールド</span></button>'+raiseButton;
+    }else{
+      $("qText").textContent=cur.heroPos==="UTG"?"あなたが最初にアクションします。":"前の席は全員フォールド。あなたのアクションは？";
+      ar.className="actions four";
+      ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
+        '<button class="a-call" data-a="call">リンプ<span class="sub">追加 $'+(stakesBB()-postedBlind(cur.heroPos))+'</span></button>'+
+        raiseButton+'<button class="a-allin" data-a="allin">オールイン<span class="sub">合計100BB</span></button>';
+    }
     bindActions();
   }
 }
@@ -897,21 +1013,27 @@ function bindActions(){
 /* Raise is a two-step choice: pick the action, then the amount. */
 function raiseOptions(){
   if(cur.mode==="rfi"){
-    return {rec:cur.heroPos==="SB"?3:2.5,unit:"BB",opts:[2.5,3,4,6].map(function(v){
+    return {rec:openSizeFor(cur.heroPos),unit:"BB",opts:[2.5,3,4,6].map(function(v){
       return {v:v,label:v+"BB",sub:"$"+(v*stakesBB())}; })};
   }
-  var bet=cur.spot.bet, pot=cur.spot.pot, rec2=bet*3;
-  var raw2=[bet*2,bet*3,bet*4,pot+bet*3], opts2=[], seen2={};
-  raw2.forEach(function(v){ if(!seen2[v]){seen2[v]=1;opts2.push({v:v,label:"$"+v,sub:v===bet*2?"ミニマム":v===rec2?"3倍（標準）":v===pot+bet*3?"ポットサイズ":"大きく"});} });
-  return {rec:rec2,unit:"$",opts:opts2};
+  var call=flopCallAmount(cur.spot);
+  var potRaise=call+(flopCurrentPot(cur.spot)+call);
+  var stack=cur.stacks[cur.heroPos]*stakesBB();
+  var sizes=[2*call,3*call,4*call,potRaise];
+  var opts=[];
+  sizes.forEach(function(v,i){
+    if(call===0||v>stack||sizes.indexOf(v)!==i) return;
+    var label=v===potRaise?"ポットサイズ":v===2*call?"ミニマム":(v/call)+"倍";
+    opts.push({v:v,label:"$"+v,sub:label});
+  });
+  return {unit:"$",opts:opts};
 }
 function startRaise(){
   if(answered) return;
-  var ro=raiseOptions(); cur.raiseRec=ro.rec; cur.raiseUnit=ro.unit;
-  var btns=$("actionRow").querySelectorAll("button");
-  btns.forEach(function(b){ b.disabled=true; });
+  var ro=raiseOptions();
+  if(cur.mode==="rfi") $("actionRow").querySelectorAll("button").forEach(function(b){ b.disabled=true; });
   var hint=$("raiseHint");
-  hint.textContent="レイズ額を選んでください";
+  hint.textContent=cur.mode==="rfi"?"レイズ後の総額を選んでください":"レイズ後の総額を選んで確認できます（採点対象外）。";
   hint.style.display="";
   var sr=$("sizeRow"); sr.innerHTML=""; sr.style.display="grid";
   sr.style.gridTemplateColumns="repeat("+ro.opts.length+",1fr)";
@@ -925,17 +1047,16 @@ function startRaise(){
 }
 function freqsForCurrent(){
   var f=getFreq(cur.hk,cur.heroPos);
-  return {raise:f,call:0,fold:Math.max(0,1-f),allin:0};
+  if(raiseOnlySb(cur.heroPos)) return {raise:f,nonraise:1-f};
+  return {raise:f,call:0,fold:1-f,allin:0};
 }
 function judge(picked,freqs){
   var pf=freqs[picked]||0;
-  var best="fold",bv=-1;
-  for(var k in freqs){ if(freqs[k]>bv){bv=freqs[k];best=k;} }
-  if(picked===best&&pf>=0.5) return {cls:"good",mark:"◎ 正解",ok:true};
-  if(pf>=0.2) return {cls:"ok",mark:"○ 許容（混合戦略の範囲内）",ok:true};
+  if(pf>=0.5) return {cls:"good",mark:"◎ 正解",ok:true};
+  if(pf>0) return {cls:"ok",mark:"○ 許容（混合戦略の範囲内）",ok:true};
   return {cls:"bad",mark:"× ミス",ok:false};
 }
-var ACTION_JP={raise:"レイズ",call:"コール",fold:"フォールド",allin:"オールイン"};
+var ACTION_JP={raise:"レイズ",call:"コール",fold:"フォールド",allin:"オールイン",nonraise:"レイズしない"};
 /* Inline range chart inside the feedback panel: the full 13x13 RFI
    range for the current format and the hero's position, with the
    hero's current hand outlined in gold, so its place in the range is
@@ -958,12 +1079,13 @@ function renderInlineRange(){
   }
   grid.innerHTML=html;
   var f2=getFreq(cur.hk,pos), pct2=Math.round(f2*100);
-  var mine= f2>=1 ? "レイズ 100%（レンジの中核）" : f2<=0 ? "レイズ 0%（レンジ外）" : "レイズ "+pct2+"%／フォールド "+Math.round((1-f2)*100)+"% の混合";
+  var other=raiseOnlySb(pos)?"レイズしない":"フォールド";
+  var mine= f2>=1 ? "レイズ 100%（レンジの中核）" : f2<=0 ? "レイズ 0%（レンジ外）" : "レイズ "+pct2+"%／"+other+" "+Math.round((1-f2)*100)+"% の混合";
   var edited2=custom.hasOwnProperty(state.format+"|"+pos+"|"+cur.hk);
   $("inlineRangeNote").innerHTML="<strong>"+pos+" のオープンレンジ</strong>（"+state.format+"／出典："+srcLabel()+"）。金枠があなたのハンド <strong>"+cur.hk+"</strong>："+mine+"。このポジションのオープン率は "+openPct(pos).toFixed(1)+"%（コンボ換算）です。"+(edited2?"※このハンドはセル編集で出典値から変更されています。":"")+"セルの編集は「レンジ表」タブでできます。";
 }
 function showFeedback(picked,freqs,verdictObj,explain,sub){
-  var order=["raise","call","allin","fold"].filter(function(k){return freqs.hasOwnProperty(k);});
+  var order=["raise","nonraise","call","allin","fold"].filter(function(k){return freqs.hasOwnProperty(k);});
   $("freqList").innerHTML=order.map(function(k){
     var pct=Math.round(freqs[k]*100);
     var nm=cur.mode==="rfi"&&k==="call"?"リンプ":ACTION_JP[k];
@@ -975,6 +1097,7 @@ function showFeedback(picked,freqs,verdictObj,explain,sub){
   $("explain").textContent=explain;
   $("explainSub").textContent=sub||"";
   renderInlineRange();
+  renderMathHints();
   $("feedback").className="feedback show";
   $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
@@ -994,19 +1117,21 @@ function positionsBehind(pos){
    the chart frequency itself, who folded / who is still behind, the
    hand's suited counterpart in the same chart, the same hand one seat
    later, and the steal arithmetic. No generic position templates. */
-function buildRfiExplain(picked,sizeNote){
+function buildRfiExplain(picked,sizeVal){
   var hk=cur.hk, pos=cur.heroPos, f=getFreq(hk,pos);
   var pct=Math.round(f*100), fpct=Math.round((1-f)*100), parts=[];
-  if(f>=1) parts.push("結論："+hk+" は "+pos+" から常時レイズ（100%）です。");
-  else if(f<=0) parts.push("結論："+hk+" は "+pos+" のレイズレンジ外で、フォールド100%です。");
-  else parts.push("結論："+hk+" は "+pos+" からレイズ "+pct+"%／フォールド "+fpct+"% の混合です。");
+  var other=raiseOnlySb(pos)?"レイズしない":"フォールド";
+  if(f>=1) parts.push(hk+" は "+pos+" から常時レイズ（100%）です。");
+  else if(f<=0) parts.push(hk+" は "+pos+" のレイズレンジ外です（"+other+" 100%）。");
+  else parts.push(hk+" は "+pos+" からレイズ "+pct+"%／"+other+" "+fpct+"% の混合です。");
+  if(raiseOnlySb(pos)) parts.push("このチャートからは、レイズを見送るときのリンプとフォールドの内訳は分かりません。");
   var behind=positionsBehind(pos);
   if(pos==="SB") parts.push("全員フォールドで回り、残る相手はBBの1人だけです。ただしコールされるとフロップ以降ずっと先手（OOP）になります。");
   else if(pos==="BTN") parts.push("全員フォールドで回り、残る相手はSB・BBの2人だけです。コールされてもフロップ以降は常に最後に行動できます。");
-  else parts.push("全員フォールドで回り、後ろには "+behind.join("・")+" の "+behind.length+" 人が残っています。");
+  else parts.push("後ろには "+behind.join("・")+" の "+behind.length+" 人が残っています。");
   if(hk.length===3){
     var alt=hk.slice(0,2)+(hk[2]==="s"?"o":"s"), af=getFreq(alt,pos);
-    if(hk[2]==="o"&&af>f+0.2) parts.push("スーテッド版の "+alt+" はレイズ "+Math.round(af*100)+"% ありますが、オフスート版はフラッシュが作れず "+pct+"% まで下がります。");
+    if(hk[2]==="o"&&af>f+0.2) parts.push("スーテッド版の "+alt+" はレイズ "+Math.round(af*100)+"% です。オフスート版で手札を使ったフラッシュを作るには、ボードに同じスートが4枚以上必要です。");
     else if(hk[2]==="s"&&af<f-0.2) parts.push("オフスート版の "+alt+" はレイズ "+Math.round(af*100)+"% どまりで、スーテッドであることがこの頻度を支えています。");
     if(hk[0]==="A"&&RVAL[hk[1]]<=9&&f<1) parts.push("キッカー "+hk[1]+" のAは、AT以上のAを持つ相手にキッカーで負ける（ドミネートされる）構造で、フロップでAを引いても負けやすいハンドです。");
   }
@@ -1015,73 +1140,83 @@ function buildRfiExplain(picked,sizeNote){
     var np=ps[idx+1], nf=getFreq(hk,np);
     if(nf>f+0.2) parts.push("1つ後ろの "+np+" ではレイズ "+Math.round(nf*100)+"% に上がります。後ろの人数が減るほど、同じハンドでも開ける頻度が上がります。");
   }
-  if((pos==="CO"||pos==="BTN"||pos==="SB")&&f>0){
-    var sz=pos==="SB"?3:2.5, be=Math.round(sz/(sz+1.5)*100);
-    parts.push(sz+"BBをリスクしてブラインド1.5BBを狙う形で、スティール単体でトントンになるには、相手が合計約"+be+"%フォールドする必要があります。");
+  if(picked==="raise"||((pos==="CO"||pos==="BTN"||pos==="SB")&&f>0)){
+    var sz=sizeVal==null?openSizeFor(pos):sizeVal, pot=blindPot();
+    var risk=sz*stakesBB()-postedBlind(pos), be=(100*risk/(risk+pot)).toFixed(1);
+    parts.push("合計"+sz+"BBにレイズする追加額は $"+risk+"、現在のポットは $"+pot+" です。全員が降りればポットを取り、続行されれば追加額をすべて失うと仮定すると、フォールドと損益が並ぶ全員フォールド率は "+risk+"÷("+pot+"+"+risk+")＝"+be+"% です。");
   }
-  if(picked==="call") parts.push(pos==="SB"?"採用チャートのSBはレイズレンジのみで、リンプ（コンプリート）は含まれていません。":"採用チャートにリンプは含まれていません。開けるハンドはレイズ、開けないハンドはフォールドです。");
+  if(picked==="call") parts.push(pos==="SB"?"9-maxのSBもレイズ／フォールドで採点します。リンプの頻度は0%です。":"採用チャートにリンプは含まれていません。開けるハンドはレイズ、開けないハンドはフォールドです。");
   if(picked==="allin") parts.push("100BBのRFIでオールインするハンドは、採用チャートに存在しません。");
-  return parts.join("")+(sizeNote||"");
-}
-function raiseSizeNote(a,sizeVal,j){
-  if(a!=="raise"||sizeVal==null||!cur.raiseRec) return {note:"",j:j};
-  var rec=cur.raiseRec, unit=cur.raiseUnit, ratio=sizeVal/rec;
-  var recLabel=unit==="BB"?rec+"BB":"$"+rec, pickLabel=unit==="BB"?sizeVal+"BB":"$"+sizeVal;
-  if(sizeVal===rec) return {note:" サイズも推奨通り（"+recLabel+"）です。",j:j};
-  if(ratio>=0.7&&ratio<=1.4) return {note:" サイズは許容範囲です（推奨は"+recLabel+"、あなたは"+pickLabel+"）。",j:j};
-  var nj=j;
-  if(j.ok&&j.cls==="good") nj={cls:"ok",mark:"○ アクションは正解・サイズは要修正",ok:true};
-  return {note:" ただしサイズが推奨（"+recLabel+"）から大きく外れています（あなたは"+pickLabel+"）。額が変われば相手のコール頻度も変わり、レンジ前提が崩れます。",j:nj};
+  if(picked==="raise"&&f>0&&sizeVal!=null){
+    var target=openSizeFor(pos);
+    if(sizeVal===target) parts.push("選んだ額は練習の目安と同じ "+target+"BB です。");
+    else parts.push("選んだ額は "+sizeVal+"BB、練習の目安は "+target+"BB です。成績には、選んだアクションがレンジに含まれるかを記録します。");
+  }
+  return parts.join("");
 }
 function answer(a,sizeVal){
-  if(answered) return; answered=true;
+  if(answered) return;
+  if(cur.mode==="flop"&&(a==="raise"||a==="allin")){
+    if(a==="raise"&&sizeVal==null){ startRaise(); return; }
+    var amount=a==="allin"?cur.stacks[cur.heroPos]*stakesBB():sizeVal;
+    $("raiseHint").textContent=(a==="allin"?"オールイン":"レイズ")+"の総額は $"+amount+"（"+(amount/stakesBB())+"BB）です。相手の応答は設定していません。採点するにはコールかフォールドを選んでください。";
+    $("raiseHint").style.display="";
+    $("sizeRow").style.display="none";
+    return;
+  }
+  answered=true;
   var btns=$("actionRow").querySelectorAll("button");
   btns.forEach(function(b){b.disabled=true;});
   var sbtns=$("sizeRow").querySelectorAll("button");
   sbtns.forEach(function(b){b.disabled=true;});
   $("raiseHint").style.display="none";
-  if(cur.mode==="flop"){ flopAnswer(a,sizeVal); return; }
+  if(cur.mode==="flop"){ $("sizeRow").style.display="none"; flopAnswer(a); return; }
   var freqs=freqsForCurrent(), j=judge(a,freqs);
-  var sn=raiseSizeNote(a,sizeVal,j); j=sn.j;
   var edited=custom.hasOwnProperty(state.format+"|"+cur.heroPos+"|"+cur.hk);
   var sub="出典："+srcLabel()+" "+cur.heroPos+" RFI（100BB）"+(edited?" ※このハンドはセル編集で出典値から変更されています":"");
   if(!j.ok){
-    stats.misses.unshift({hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi"});
+    stats.misses.unshift({hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi",
+      format:state.format,stakes:state.stakes,raiseFreq:freqs.raise});
     if(stats.misses.length>30)stats.misses.pop();
   }
   recordResult(j.ok,cur.heroPos);
-  showFeedback(a,freqs,j,buildRfiExplain(a,sn.note),sub);
+  showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub);
 }
-function flopAnswer(a,sizeVal){
-  var spot=cur.spot, g=spot.grades?spot.grades[a]:"bad";
-  var j= g==="good"?{cls:"good",mark:"◎ 正解（推奨アクション）",ok:true}:g==="ok"?{cls:"ok",mark:"○ 許容",ok:true}:{cls:"bad",mark:"× ミス",ok:false};
-  var sn=raiseSizeNote(a,sizeVal,j); j=sn.j;
-  var needNow=flopNeed(spot);
-  var html='<div class="freqrow"><span class="fname">必要勝率</span><span class="freqbar"><i class="f-fold" style="width:'+needNow+'%"></i></span><span class="fpct num">'+needNow+'%</span></div>';
-  if(spot.equity) html+='<div class="freqrow"><span class="fname">推定エクイティ</span><span class="freqbar"><i class="f-call" style="width:'+spot.equity+'%"></i></span><span class="fpct num">約'+spot.equity+'%</span></div>';
-  html+='<div class="freqrow"><span class="fname">推奨アクション</span><span style="flex:1;font-weight:700">'+ACTION_JP[spot.answer]+'</span></div>';
-  $("freqList").innerHTML=html;
-  var v=$("verdict"); v.className="verdict "+j.cls; v.textContent=j.mark;
-  $("explain").textContent=spot.explain+sn.note;
-  $("explainSub").textContent=(spot.sub?spot.sub+" ":"")+"※推奨はポットオッズ計算に基づく純粋戦略で、ソルバーの混合頻度ではありません。";
-  renderInlineRange();
+function flopAnswer(a){
+  var spot=cur.spot, metrics=flopCallMetrics(spot);
+  var v=$("verdict");
+  if(metrics && metrics.ev!==null){
+    var tied=Math.abs(metrics.ev)<=Number.EPSILON*metrics.finalPot;
+    var best=metrics.ev>0?"call":"fold";
+    var ok=tied || a===best;
+    v.className="verdict "+(ok?"good":"bad");
+    v.textContent=ok?"◎ 正解":"× ミス";
+    var result=tied?"両方の期待値が同じです。":"この二択では"+ACTION_JP[best]+"の期待値が高くなります。";
+    $("freqList").textContent=result+"あなたは"+ACTION_JP[a]+"を選びました。";
+    recordResult(ok,"フロップ");
+  }else{
+    v.className="verdict";
+    v.textContent="モデルの入力が足りないため採点対象外です。";
+    $("freqList").textContent="";
+  }
+  $("explain").textContent=spot.explain;
+  $("explainSub").textContent=spot.sub||"";
+  renderMathHints();
   $("feedback").className="feedback show";
   $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
-  recordResult(j.ok,"フロップ");
 }
 function answerSize(z){
   if(answered) return; answered=true;
   var btns=$("sizeRow").querySelectorAll("button");
   btns.forEach(function(b){b.disabled=true;});
-  var spot=cur.spot, ok=z===spot.answer;
-  var near=Math.abs(z-spot.answer)<=8;
-  var j= ok?{cls:"good",mark:"◎ 正解",ok:true}:near?{cls:"ok",mark:"○ 近い（実戦では許容）",ok:true}:{cls:"bad",mark:"× ミス",ok:false};
-  var freqs={}; freqs["size"]=1;
-  $("freqList").innerHTML='<div class="freqrow"><span class="fname">推奨サイズ</span><span class="freqbar"><i class="f-raise" style="width:'+Math.min(spot.answer,100)+'%"></i></span><span class="fpct num">ポットの'+spot.answer+'%</span></div>'+
-    '<div class="freqrow picked nomark"><span class="fname">あなたの選択</span><span class="freqbar"><i class="f-fold" style="width:'+Math.min(z,100)+'%"></i></span><span class="fpct num">'+z+'%</span></div>';
+  var spot=cur.spot, ok=spot.acceptedSizes.includes(z);
+  var j=ok?{cls:"good",mark:"◎ 正解",ok:true}:{cls:"bad",mark:"× 条件に合わないサイズ",ok:false};
+  var sizes=spot.acceptedSizes.map(function(size){return size+"%";}).join("・");
+  $("freqList").innerHTML='<div class="freqrow"><span class="fname">条件に合うサイズ</span><strong class="num">'+sizes+'</strong></div>'+
+    '<div class="freqrow picked nomark"><span class="fname">あなたの選択</span><strong class="num">'+z+'%</strong></div>';
   var v=$("verdict"); v.className="verdict "+j.cls; v.textContent=j.mark;
-  $("explain").textContent=spot.explain; $("explainSub").textContent=spot.sub;
-  renderInlineRange();
+  $("explain").textContent=spot.explain; $("explainSub").textContent="";
+  renderMathHints();
   $("feedback").className="feedback show";
   $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
   recordResult(j.ok,"フロップ");
@@ -1100,9 +1235,9 @@ function renderPosRow(){
 }
 function cellColor(f){
   if(f<=0) return "#26332a";
-  var stops=[[0.25,"#bfe3cf"],[0.5,"#7cc79c"],[0.75,"#43b57a"],[1,"#1d9e63"]];
-  for(var k=0;k<stops.length;k++) if(f<=stops[k][0]) return stops[k][1];
-  return "#1d9e63";
+  if(f<=0.25) return "#bfe3cf";
+  if(f<=0.5) return "#7cc79c";
+  return f<1?"#43b57a":"#1d9e63";
 }
 function renderRange(){
   renderPosRow();
@@ -1125,8 +1260,8 @@ function renderRange(){
   var cnt=ALL_HANDS.filter(function(h){return getFreq(h,pos)>0;}).length;
   $("rsPct").textContent=openPct(pos).toFixed(1)+"%";
   $("rsHands").textContent=cnt+" / 169";
-  $("rsSize").textContent=(pos==="SB"?"3BB（$"+(3*stakesBB())+"）":state.openSize+"BB（"+sizeDollars()+"）");
-  $("rangeNote").textContent="出典："+srcLabel()+"。"+pos+" のオープン率 "+openPct(pos).toFixed(1)+"%（コンボ換算）。金枠のセルはあなたが編集したハンドで、出典値からの変更です。編集は「練習」にもそのまま反映されます。前提：100BB / オープン 2.5BB（SB 3BB）。";
+  $("rsSize").textContent=openSizeLabel(pos);
+  $("rangeNote").textContent="出典："+srcLabel()+"。"+pos+" のオープン率 "+openPct(pos).toFixed(1)+"%（コンボ換算）。金枠は編集したハンドで、練習にもその頻度を使います。"+(raiseOnlySb(pos)?"このSBチャートには、レイズを見送るときのリンプ・フォールドの内訳はありません。":"");
 }
 
 /* ================= Learn / Stats ================= */
@@ -1161,15 +1296,17 @@ function renderStats(){
   });
   $("posStats").innerHTML=html;
   var ml=$("missList");
-  if(!stats.misses.length){ ml.innerHTML='<p class="small">まだミスはありません。</p>'; }
+  $("reviewBtn").disabled=!stats.misses.length;
+  if(!stats.misses.length){ ml.innerHTML='<p class="small">RFIのミスはまだありません。</p>'; }
   else{
     ml.innerHTML=stats.misses.slice(0,12).map(function(m){
-      return '<div class="missitem"><span><strong>'+m.hk+"</strong>　"+m.pos+'（RFI）</span><span class="small">出典レイズ頻度 '+Math.round(getFreq(m.hk,m.pos)*100)+'%</span></div>';
+      return '<div class="missitem"><span><strong>'+m.hk+"</strong>　"+FORMATS[m.format].label+" "+m.pos+'（RFI）</span><span class="small">回答時のレイズ頻度 '+Math.round(m.raiseFreq*100)+'%</span></div>';
     }).join("");
   }
 }
 
 /* ================= Wiring ================= */
+wireMathHints();
 function showView(name){
   document.querySelectorAll(".tabs button").forEach(function(b){
     b.setAttribute("aria-selected",b.getAttribute("data-view")===name?"true":"false");
@@ -1195,9 +1332,9 @@ function segSet(id,attr,val){
     x.setAttribute("aria-pressed",x.getAttribute(attr)===String(val)?"true":"false");
   });
 }
-segWire("segFormat","data-f",function(v){ state.format=v; newQuestion(); renderRange(); });
+segWire("segFormat","data-f",function(v){ state.format=v; state.review=false; newQuestion(); renderRange(); });
 segWire("segMode","data-m",function(v){ state.mode=v; state.review=false; newQuestion(); });
-segWire("segStakes","data-s",function(v){ state.stakes=v; $("sizeNote").textContent=premiseNoteText(); newQuestion(); renderRange(); });
+segWire("segStakes","data-s",function(v){ state.stakes=v; state.review=false; newQuestion(); renderRange(); });
 $("nextBtn").onclick=function(){ newQuestion(); window.scrollTo({top:0,behavior:"smooth"}); };
 $("rangeToggle").onclick=function(){
   var box=$("inlineRange"), open=box.hasAttribute("hidden");
@@ -1208,28 +1345,16 @@ $("rangeToggle").onclick=function(){
 $("resetCustom").onclick=function(){ custom={}; renderRange(); };
 $("reviewBtn").onclick=function(){
   if(!stats.misses.length){ return; }
-  reviewQueue=stats.misses.filter(function(m){return m.mode==="rfi";}).map(function(m){return {hk:m.hk,pos:m.pos,cards:m.cards};});
-  if(!reviewQueue.length){ reviewQueue=stats.misses.map(function(m){return {hk:m.hk,pos:m.pos,cards:m.cards};}); }
+  reviewQueue=stats.misses.slice();
   state.mode="rfi"; segSet("segMode","data-m","rfi"); state.review=true;
   showView("train"); newQuestion();
 };
 $("clearStats").onclick=function(){
   stats={total:0,correct:0,streak:0,best:0,byPos:{},misses:[]};
+  reviewQueue=[]; state.review=false;
   renderScore(); renderStats();
 };
 
-/* PWA: try to register an inline service worker for offline use where
-   the hosting environment permits it. Failure is harmless — the whole
-   app (data included) is this single file. */
-try{
-  if("serviceWorker" in navigator){
-    var swSrc="self.addEventListener('fetch',function(e){e.respondWith(caches.match(e.request).then(function(r){return r||fetch(e.request).then(function(res){var c=res.clone();caches.open('gto-v1').then(function(cache){cache.put(e.request,c);});return res;});}));});";
-    var swUrl=URL.createObjectURL(new Blob([swSrc],{type:"text/javascript"}));
-    navigator.serviceWorker.register(swUrl).catch(function(){});
-  }
-}catch(e){}
-
-$("sizeNote").textContent=premiseNoteText();
 renderScore(); renderStats(); renderRange();
 newQuestion();
 </script>

@@ -1,0 +1,114 @@
+'use strict';
+
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// Capture rendered fields and buttons while executing the PWA's actual inline
+// scripts. Layout, focus and browser storage behavior need a real browser.
+class Element {
+  constructor(attributes = '') {
+    this.attributes = new Map();
+    for (const attr of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+      this.attributes.set(attr[1], attr[2] ?? '');
+    }
+    this.id = this.getAttribute('id');
+    this.className = this.getAttribute('class') || '';
+    this.hidden = this.hasAttribute('hidden');
+    this.style = {};
+    this.classList = {toggle: () => {}};
+    this.children = [];
+    this.innerHTML = '';
+  }
+  setAttribute(key, value) {
+    this.attributes.set(key, String(value));
+    if (key === 'hidden') this.hidden = true;
+  }
+  getAttribute(key) { return this.attributes.get(key) ?? null; }
+  hasAttribute(key) { return this.attributes.has(key); }
+  removeAttribute(key) {
+    this.attributes.delete(key);
+    if (key === 'hidden') this.hidden = false;
+  }
+  set innerHTML(html) {
+    this.html = String(html);
+    this.children.length = 0;
+    this.parsedButtons = null;
+  }
+  get innerHTML() { return this.html; }
+  set textContent(value) { this.innerHTML = String(value); }
+  get textContent() { return this.html.replace(/<[^>]+>/g, ''); }
+  querySelectorAll(selector) {
+    if (selector !== 'button' && selector !== '.cell') return [];
+    if (!this.parsedButtons) {
+      this.parsedButtons = Array.from(this.html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g), match => {
+        const button = new Element(match[1]);
+        button.innerHTML = match[2];
+        return button;
+      });
+    }
+    const buttons = this.parsedButtons.concat(this.children);
+    return selector === 'button' ? buttons : buttons.filter(button => button.className.split(' ').includes('cell'));
+  }
+  querySelector(selector) {
+    if (selector === 'tbody') return this.children[0] || this.appendChild(new Element());
+    return this.querySelectorAll(selector)[0] || null;
+  }
+  appendChild(child) {
+    if (child.parentNode) {
+      const siblings = child.parentNode.children;
+      const index = siblings.indexOf(child);
+      if (index !== -1) siblings.splice(index, 1);
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  scrollIntoView() {}
+}
+
+function randomFromSeed(seed) {
+  // Numerical Recipes' 32-bit LCG. Returning a new stream per VM keeps test
+  // cases independent and lets a failure print its exact replay seed.
+  let value = seed >>> 0;
+  return () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 0x100000000;
+  };
+}
+
+function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
+  const html = readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const markup = html.slice(0, html.indexOf('<script'));
+  const elements = new Map();
+  for (const tag of markup.matchAll(/<[\w-]+\s+([^<>]*?\bid="([^"]+)"[^<>]*)>/g)) {
+    elements.set(tag[2], new Element(tag[1]));
+  }
+  // The format, mode and stake controls already exist at script startup.
+  for (const group of markup.matchAll(/<div class="seg" id="([^"]+)">([\s\S]*?)<\/div>/g)) {
+    elements.get(group[1]).innerHTML = group[2];
+  }
+  const document = {
+    getElementById: id => elements.get(id) || null,
+    createElement: () => new Element(),
+    querySelectorAll(selector) {
+      const prefix = selector === '.tabs button' ? 'tab-' : selector === '.view' ? 'view-' : null;
+      return prefix ? [...elements.values()].filter(el => el.id.startsWith(prefix)) : [];
+    }
+  };
+  const localStorage = {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value))
+  };
+  const math = Object.create(Math);
+  math.random = randomFromSeed(seed);
+  const app = vm.createContext({document, localStorage, Math: math, navigator: {}, console});
+  app.window = app;
+  app.scrollTo = () => {};
+  for (const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    vm.runInContext(script[1], app, {filename: 'index.html'});
+  }
+  return app;
+}
+
+module.exports = {loadTrainer};
