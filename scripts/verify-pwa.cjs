@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Acceptance test only. Requires Node, Playwright, Chromium and the v3/v4/v5
+// Acceptance test only. Requires Node, Playwright, Chromium and the historical
 // commits below in local Git history. CHROMIUM_PATH can select a system browser.
 // The test serves all releases locally with temporary browser profiles.
 // Run with: node scripts/verify-pwa.cjs
@@ -21,7 +21,8 @@ const withInstalledApp = process.argv.slice(2).includes('--installed');
 const HISTORIC_RELEASES = {
   v3: '58e625756e4ae75aa71dbaed15d907f7293c8dee',
   v4: '69be40464ea563d909f70e2563e8125d3bdcacb8',
-  v5: '1c986cf5c094336218ddb41c9bc03b99c7b69d38'
+  v5: '1c986cf5c094336218ddb41c9bc03b99c7b69d38',
+  v6: '1f734ebce405d9324606d2102ed5950da0299548'
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
@@ -151,9 +152,13 @@ function currentRfi(page) {
 async function assertScores(page, expected, review = false) {
   await page.locator('#tab-stats').click();
   await page.waitForFunction(total => document.getElementById('sbTotal').textContent === String(total), expected.total);
-  assert.deepEqual(await page.evaluate(() => stats), expected, 'restored scores, all position counts and full miss records');
+  const actual = await page.evaluate(() => stats);
+  for (const field of ['total', 'correct', 'streak', 'best', 'byPos', 'misses']) {
+    assert.deepEqual(actual[field], expected[field], 'restored scores: ' + field);
+  }
+  if ('analysis' in expected) assert.deepEqual(actual.analysis, expected.analysis, 'all recorded analysis observations');
   const pct = (correct, total) => Math.round(correct / total * 100) + '%';
-  assert.deepEqual(await page.locator('#view-stats .scorebar b').allTextContents(),
+  assert.deepEqual(await page.locator('#view-stats > .scorebar b').allTextContents(),
     [String(expected.total), expected.total ? pct(expected.correct, expected.total) : '—', String(expected.streak), String(expected.best)]);
   const rows = await page.locator('#posStats .statbar-row').evaluateAll(rows => Object.fromEntries(rows.map(row =>
     [row.querySelector('.nm').textContent, row.querySelector('.vl').textContent])));
@@ -165,6 +170,66 @@ async function assertScores(page, expected, review = false) {
     await page.locator('#reviewBtn').click();
     assert.deepEqual(await currentRfi(page), expected.misses[0], 'review restores the actual format, seat, hand and suits');
   } else await page.locator('#tab-train').click();
+}
+
+async function assertAnalysisCounts(page, expected) {
+  const counts = await page.evaluate(() => {
+    const result = {};
+    for (const format of ['6max', '9max']) {
+      for (const deal of ['random', 'cycle', 'review']) {
+        const n = PracticeAnalysis.rfiSummary(stats.analysis, format, deal).total;
+        if (n) result[format + '/' + deal] = n;
+      }
+      const n = PracticeAnalysis.flopSummary(stats.analysis, format).total;
+      if (n) result[format + '/flop'] = n;
+    }
+    return result;
+  });
+  assert.deepEqual(counts, expected, 'only genuinely observed answers enter their own format and deal');
+}
+
+async function verifyTargetedReview(page, target) {
+  await page.locator('#tab-stats').click();
+  await page.locator('#analysisFormat').selectOption(target.q.format);
+  await page.locator('#analysisDeal').selectOption('cycle');
+  assert.equal(await page.locator('#analysisRfiTotal').innerText(), '1', 'dashboard shows the one newly recorded answer');
+  assert.equal(await page.locator('#analysisRfiWrong').innerText(), '1');
+  const seat = page.locator('[data-analysis-position="' + target.q.pos + '"]');
+  if (await seat.getAttribute('open') === null) await seat.locator(':scope > summary').click();
+  const button = seat.locator('[data-analysis-review="' + target.kind + '"][data-position="' + target.q.pos + '"]');
+  await button.click();
+  const hand = await currentRfi(page);
+  assert.deepEqual([hand.format, hand.pos, hand.hk], [target.q.format, target.q.pos, target.q.hk],
+    'category practice reopens the selected seat and hand class');
+}
+
+async function recordFirstAnalyzedHand(page, previous) {
+  await assertScores(page, previous, true);
+  await assertAnalysisCounts(page, {});
+  await page.locator('#segFormat [data-f="9max"]').click();
+  const setting = await reveal(page.locator('#rfiDealMode'));
+  await setting.selectOption('cycle');
+  const q = await currentRfi(page);
+  const kind = q.raiseFreq === 0 ? 'outside' : 'missed';
+  if (kind === 'outside') {
+    await page.locator('#actionRow [data-a="raise"]').click();
+    await page.locator('#sizeRow button').first().click();
+  } else await page.locator('#actionRow [data-a="fold"]').click();
+  await page.locator('#feedback.show #verdict.bad').waitFor();
+  const expected = structuredClone(previous);
+  expected.total++;
+  (expected.byPos[q.pos] ??= {t: 0, c: 0}).t++;
+  expected.misses.unshift(q);
+  await assertScores(page, expected);
+  await assertAnalysisCounts(page, {'9max/cycle': 1});
+  expected.analysis = await page.evaluate(() => stats.analysis);
+  const target = {q, kind};
+  await page.reload();
+  await ready(page);
+  await assertScores(page, expected);
+  await verifyTargetedReview(page, target);
+  console.log('PASS  v6 scores and original miss cards migrate without invented analytics; a new v7 cycle mistake has working targeted review after reload.');
+  return {expected, target};
 }
 
 async function scoreAcrossTabs(page, site) {
@@ -218,6 +283,8 @@ async function scoreAcrossTabs(page, site) {
     seat.c++;
     const expected = {total: 3, correct: 2, streak: 2, best: 2, byPos, misses: [miss]};
     await Promise.all([assertScores(page, expected), assertScores(other, expected)]);
+    await Promise.all([assertAnalysisCounts(page, {'9max/random': 2}), assertAnalysisCounts(other, {'9max/random': 2})]);
+    expected.analysis = await page.evaluate(() => stats.analysis);
     console.log('PASS  simultaneous graded answers in two real tabs preserve every answer, the streak, the position breakdown and the RFI miss.');
     return expected;
   } finally {
@@ -231,6 +298,13 @@ async function resetOfflineScores(page, site) {
     await other.goto(site.url);
     const before = await other.evaluate(() => stats);
     assert.ok(before.total > 0 && before.misses.length > 0);
+    const miss = before.misses[0];
+    const oldScore = {total: 1, correct: 0, streak: 0, best: 0, byPos: {[miss.pos]: {t: 1, c: 0}}, misses: [miss]};
+    const writeLegacy = () => other.evaluate(score => localStorage.setItem('nlh-poker-trainer.stats.v1', JSON.stringify(score)), oldScore);
+    await writeLegacy();
+    await page.reload();
+    await ready(page);
+    await assertScores(page, before);
     await page.locator('#tab-stats').click();
     page.once('dialog', dialog => dialog.dismiss());
     await page.locator('#clearStats').click();
@@ -240,10 +314,16 @@ async function resetOfflineScores(page, site) {
     await page.locator('#clearStats').click();
     const empty = {total: 0, correct: 0, streak: 0, best: 0, byPos: {}, misses: []};
     await Promise.all([assertScores(page, empty), assertScores(other, empty)]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('nlh-poker-trainer.stats.v1')), null);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('nlh-poker-trainer.stats.v2')).total), 0);
+    // An older, still-open v6 tab can write its v1 snapshot after the reset.
+    // The v2 empty score is authoritative when the app is next opened.
+    await writeLegacy();
     await page.reload();
     await ready(page);
     await assertScores(page, empty);
-    console.log('PASS  cancelling reset preserves scores; confirmation clears both tabs, all positions and the review list through an offline reload.');
+    await assertAnalysisCounts(page, {});
+    console.log('PASS  confirmed reset clears both tabs and analytics; an offline reload ignores a later stale v6 write.');
   } finally {
     await other.close();
   }
@@ -307,7 +387,7 @@ async function contentsOfCurrentCache(page, site) {
     const required = new Set([reg.scope, startUrl, manifestUrl, ...icons.map(icon => icon.href),
       ...Array.from(document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"],link[rel="stylesheet"],link[rel="preload"]'), link => link.href),
       ...Array.from(document.querySelectorAll('script[src]'), script => script.src)]);
-    const cacheName = 'nlh-poker-trainer-v6:' + reg.scope;
+    const cacheName = 'nlh-poker-trainer-v7:' + reg.scope;
     if (!(await caches.has(cacheName))) throw new Error('Missing release cache: ' + cacheName);
     const cache = await caches.open(cacheName);
     for (const request of await cache.keys()) required.add(request.url);
@@ -338,9 +418,10 @@ async function upgradeTest(site, profile, previous) {
   const legacyCache = 'nlh-poker-trainer-' + previous + (previous === 'v3' ? '' : ':' + site.url);
   const sibling = new URL('/sibling-trainer/', site.url).href;
   const keptCaches = ['other-offline-app', 'nlh-poker-trainer-v3', 'nlh-poker-trainer-v4:' + sibling,
-    'nlh-poker-trainer-v7:' + site.url];
+    'nlh-poker-trainer-v8:' + site.url];
   let context = await openProfile(profile);
   let installedId;
+  let legacyScores;
   try {
     const page = await context.newPage();
     await page.goto(site.url);
@@ -351,7 +432,7 @@ async function upgradeTest(site, profile, previous) {
     const legacyId = (await legacySession.send('Page.getAppId')).appId;
     await legacySession.detach();
     assert.equal(legacyId, new URL('index.html', site.url).href);
-    if (withInstalledApp && previous === 'v5') {
+    if (withInstalledApp && previous === 'v6') {
       await installStandalone(context, legacyId, site.url);
       installedId = legacyId;
     }
@@ -362,29 +443,39 @@ async function upgradeTest(site, profile, previous) {
       }
     }, keptCaches);
     site.release = 'current';
-    site.blockedFile = 'position-solutions.js';
+    site.blockedFile = previous === 'v6' ? 'stats-analysis-ui.js' : 'position-solutions.js';
     const failedBefore = site.failures;
     assert.equal(await updateWorker(page), 'redundant', 'incomplete update must not activate');
     assert.ok(site.failures > failedBefore, 'the interrupted asset must actually be requested');
-    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v6:' + scope})), site.url),
-      'failed install must not publish a partially populated v6 shell');
+    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v7:' + scope})), site.url),
+      'failed install must not publish a partially populated v7 shell');
     await site.stop();
     await context.setOffline(true);
     const oldPage = await page.reload();
     assert.ok(oldPage.fromServiceWorker(), 'earlier worker should still serve the old page offline');
     assert.equal(sha256(await oldPage.body()), sha256(site.archives[previous].get('index.html')), 'old release must remain complete');
     if (previous !== 'v3') await ready(page);
-    await page.locator('#actionRow [data-a="raise"]').click();
-    await page.locator('#sizeRow button').first().click();
-    if (previous === 'v5') assert.equal(await sessionTotal(page), 1);
-    else assert.equal(await page.locator('#sbTotal').innerText(), '1');
+    if (previous === 'v6') {
+      await page.locator('#segFormat [data-f="9max"]').click();
+      const miss = await currentRfi(page);
+      await page.locator('#actionRow [data-a="call"]').click();
+      await page.locator('#feedback.show #verdict.bad').waitFor();
+      legacyScores = {total: 1, correct: 0, streak: 0, best: 0, byPos: {[miss.pos]: {t: 1, c: 0}}, misses: [miss]};
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('nlh-poker-trainer.stats.v1'))), legacyScores,
+        'published v6 saved a real RFI answer while offline');
+    } else {
+      await page.locator('#actionRow [data-a="raise"]').click();
+      await page.locator('#sizeRow button').first().click();
+      if (previous === 'v5') assert.equal(await sessionTotal(page), 1);
+      else assert.equal(await page.locator('#sbTotal').innerText(), '1');
+    }
     site.blockedFile = null;
     await site.start();
     await context.setOffline(false);
     assert.equal(await updateWorker(page), 'activated');
     if (previous !== 'v3') {
-      // v6 claims the still-open legacy document. Unversioned requests
-      // must keep working, while new pages require the actual v6 release.
+      // The active worker claims old documents that check for an exact
+      // readiness version. New and unrecognized clients see the actual release.
       await ready(page);
       const status = release => page.evaluate(release => new Promise((resolve, reject) => {
         const channel = new MessageChannel();
@@ -396,6 +487,8 @@ async function upgradeTest(site, profile, previous) {
       }), release);
       assert.deepEqual(await status(), {version: 4, release: 5, ready: true});
       assert.deepEqual(await status(6), {version: 4, release: 6, ready: true});
+      assert.deepEqual(await status(7), {version: 4, release: 7, ready: true});
+      assert.deepEqual(await status(8), {version: 4, release: 7, ready: true});
     }
     await page.reload();
     await ready(page);
@@ -412,15 +505,16 @@ async function upgradeTest(site, profile, previous) {
     }, keptCaches);
     assert.deepEqual(preserved, keptCaches.map(() => 'sibling data'), 'other apps and newer installers retain their data');
     assert.ok(await page.evaluate(async ({name, scope}) => !(await caches.match(scope, {cacheName: name})),
-      {name: legacyCache, scope: site.url}), 'v6 retires its earlier cached shell');
-    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v6 with the same app ID and preserves other caches.');
+      {name: legacyCache, scope: site.url}), 'v7 retires its earlier cached shell');
+    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v7 with the same app ID and preserves other caches.');
+    const migrated = legacyScores && await recordFirstAnalyzedHand(page, legacyScores);
     if (installedId) {
       await clearHttpCache(page);
       await context.close();
       context = null;
       await site.stop();
       context = await openProfile(profile, true);
-      await verifyInstalledLaunch(context, installedId, site, 'v5 installation upgraded to v6');
+      await verifyInstalledLaunch(context, installedId, site, 'v6 installation upgraded to v7', migrated.expected, migrated.target);
       await site.start();
     }
   } finally {
@@ -450,11 +544,20 @@ async function verifyOfflinePractice(page) {
   }
   await page.locator('[data-m="flop"]').click();
   const forms = new Set();
+  const observed = {total: 0, overcalls: 0, missedCalls: 0, lossBB: 0};
   for (let i = 0; i < 6 && forms.size < 2; i++) {
     const call = page.locator('#actionRow [data-a="call"]');
     if (await call.isVisible()) {
       await hint('hintEquity', 'after');
-      await score(call);
+      const ev = await page.evaluate(() => {
+        const {ev, finalPot} = flopCallMetrics(cur.spot);
+        return Math.abs(ev) <= Number.EPSILON * finalPot ? 0 : ev;
+      });
+      await score(ev < 0 ? call : page.locator('#actionRow [data-a="fold"]'));
+      observed.total++;
+      if (ev < 0) observed.overcalls++;
+      if (ev > 0) observed.missedCalls++;
+      observed.lossBB += Math.abs(ev);
       assert.match(await page.locator('#equityValue').innerText(), /[\d.]+%/);
       forms.add('act');
     } else {
@@ -464,6 +567,17 @@ async function verifyOfflinePractice(page) {
     await page.locator('#nextBtn').click();
   }
   assert.equal(forms.size, 2, 'both original flop forms must be usable offline');
+  const flop = await page.evaluate(() => PracticeAnalysis.flopSummary(stats.analysis, '9max'));
+  assert.deepEqual([flop.total, flop.overcalls, flop.missedCalls], [observed.total, observed.overcalls, observed.missedCalls]);
+  assert.ok(Math.abs(flop.lossBB - observed.lossBB) < 1e-9, 'the dashboard retains the EV lost on actual answers');
+  await page.locator('#tab-stats').click();
+  await page.locator('#analysisFormat').selectOption('9max');
+  assert.equal(await page.locator('#analysisFlopTotal').innerText(), observed.total + '問');
+  const flopDetails = page.locator('#analysisFlop');
+  if (await flopDetails.getAttribute('open') === null) await flopDetails.locator(':scope > summary').click();
+  assert.match(await flopDetails.locator('.analysis-flop-line').innerText(), /EV差の合計.*BB/);
+  await page.locator('#tab-train').click();
+  console.log('PASS  offline flop decisions reach the correct format dashboard with the matching counts and EV loss.');
   await page.locator('[data-m="compare"]').click();
   await page.locator('#compareThemes [data-theme="position"]').click();
   const hand = async () => (await page.locator('#compareHand .pcard').allTextContents()).sort();
@@ -578,6 +692,75 @@ async function interruptedBootstrap(site, profile) {
   }
 }
 
+async function interruptedAnalysisAsset(site, profile, file) {
+  site.release = 'current';
+  const context = await openProfile(profile);
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let previousAnalysis;
+    if (file === 'stats-analysis.js') {
+      site.blockedFile = null;
+      await page.goto(site.url);
+      await ready(page);
+      await page.locator('#segFormat [data-f="9max"]').click();
+      await page.locator('#actionRow [data-a="call"]').click();
+      await page.locator('#feedback.show #verdict.bad').waitFor();
+      await assertAnalysisCounts(page, {'9max/random': 1});
+      previousAnalysis = await page.evaluate(() => stats.analysis);
+      const {cacheName} = await contentsOfCurrentCache(page, site);
+      assert.ok(await page.evaluate(async ({cacheName, file}) =>
+        (await caches.open(cacheName)).delete(new URL(file, document.baseURI)), {cacheName, file}));
+      await clearHttpCache(page);
+    }
+    site.blockedFile = file;
+    await page.goto(site.url);
+    await page.locator('#offlineStatus[data-state="error"]').waitFor();
+    assert.ok(await page.locator('#offlineRetry').isVisible());
+    const started = await page.evaluate(() => performance.timeOrigin);
+    const isLoaded = () => page.evaluate(file => {
+      if (file === 'stats-analysis.js') return typeof PracticeAnalysis !== 'undefined';
+      if (file === 'stats-analysis-ui.js') return typeof PracticeAnalysisUI !== 'undefined';
+      return document.querySelector('link[href="stats-analysis.css"]').sheet?.cssRules.length > 0;
+    }, file);
+    assert.equal(await isLoaded(), false, file + ' must be missing from the interrupted document');
+    if (file.endsWith('.js')) {
+      await page.locator('#tab-stats').click();
+      assert.match(await page.locator('#practiceAnalysis').innerText(), /分析.*読み込めません/);
+      await page.locator('#tab-train').click();
+    }
+    if (previousAnalysis) {
+      await page.locator('#segFormat [data-f="9max"]').click();
+      await page.locator('#actionRow [data-a="call"]').click();
+      await page.locator('#feedback.show #verdict.bad').waitFor();
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nlh-poker-trainer.stats.v2')));
+      assert.equal(saved.total, 2);
+      assert.deepEqual(saved.analysis, previousAnalysis, 'an ordinary answer must preserve historical analysis when the model is missing');
+    }
+    site.blockedFile = null;
+    await page.locator('#offlineRetry').click();
+    if (previousAnalysis) {
+      await page.locator('#offlineStatus[data-state="reload"]').waitFor();
+      await page.locator('#offlineRetry').click();
+    }
+    await ready(page);
+    assert.notEqual(await page.evaluate(() => performance.timeOrigin), started,
+      'a ready cache must reopen the incomplete document after an explicit retry');
+    assert.equal(await isLoaded(), true);
+    await page.locator('#tab-stats').click();
+    await page.locator('#analysisFormat').waitFor();
+    if (previousAnalysis) {
+      assert.equal(await sessionTotal(page), 2);
+      await assertAnalysisCounts(page, {'9max/random': 1});
+    }
+    assert.deepEqual(errors, [], 'interrupted analysis assets should leave the rest of the app operable: ' + file);
+    console.log('PASS  interrupting ' + file + ' blocks readiness; retry loads the complete analysis dashboard.');
+  } finally {
+    await context.close();
+  }
+}
+
 async function installStandalone(context, manifestId, installUrl) {
   const control = await context.browser().newBrowserCDPSession();
   try {
@@ -608,7 +791,7 @@ async function uninstallAndClose(context, profile, manifestId) {
   }
 }
 
-async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores) {
+async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores, targetReview) {
   const control = await context.browser().newBrowserCDPSession();
   try {
     const [app] = await Promise.all([
@@ -621,6 +804,19 @@ async function verifyInstalledLaunch(context, manifestId, site, origin, expected
     assert.equal(await app.evaluate(() => navigator.onLine), false);
     await contentsOfCurrentCache(app, site);
     if (expectedScores) await assertScores(app, expectedScores, true);
+    if (targetReview) {
+      await verifyTargetedReview(app, targetReview);
+      const raise = targetReview.q.raiseFreq === 1;
+      await app.locator('#actionRow [data-a="' + (raise ? 'raise' : 'fold') + '"]').click();
+      if (raise) await app.locator('#sizeRow button').first().click();
+      await app.locator('#feedback.show #verdict.good').waitFor();
+      assert.equal(await sessionTotal(app), expectedScores.total + 1);
+      await assertAnalysisCounts(app, {'9max/cycle': 1, '9max/review': 1});
+      await app.locator('#tab-stats').click();
+      assert.match(await app.locator('#analysisReviewSummary').innerText(), /1問中\s*1問正解/);
+      await app.locator('#tab-train').click();
+      console.log('PASS  a cold offline installed app drills its recorded weakness and counts the correct rehearsal separately from the original deal.');
+    }
     await app.locator('[data-m="compare"]').click();
     for (const theme of ['position', 'stack']) {
       await app.locator('#compareThemes [data-theme="' + theme + '"]').click();
@@ -697,7 +893,7 @@ async function freshInstallAndColdLaunch(site, profile) {
     const probe = await context.newPage();
     await assert.rejects(probe.goto(new URL('/uncached-network-probe', startUrl).href), /net::ERR_/);
     await probe.close();
-    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v6 installation', savedScores);
+    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v7 installation', savedScores);
     page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -730,6 +926,9 @@ async function main() {
       await upgradeTest(site, path.join(temp, 'upgrade-' + release), release);
     }
     await interruptedBootstrap(site, path.join(temp, 'bootstrap'));
+    for (const file of ['stats-analysis.js', 'stats-analysis-ui.js', 'stats-analysis.css']) {
+      await interruptedAnalysisAsset(site, path.join(temp, 'interrupted-' + file), file);
+    }
     for (const scenario of ['scored', 'edited', 'saved']) {
       await retryWithSessionWork(site, path.join(temp, scenario), scenario);
     }

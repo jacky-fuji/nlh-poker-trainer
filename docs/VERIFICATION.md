@@ -117,9 +117,9 @@ At 320×568, 375×667 and 390×844 CSS pixels, the table and mode selectors shar
 
 ### Offline launch and updates
 
-Use `node scripts/verify-pwa.cjs` with Playwright, Chromium and Git history containing `58e6257` (v3), `69be404` (v4) and `1c986cf` (v5). It serves the app under the GitHub Pages project path with a real service worker and persistent browser profiles. Each older version remains playable after an interrupted update. A successful retry installs the complete v6 shell at the same manifest ID. The test then clears the HTTP cache, shuts down the server and browser, reopens offline and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL.
+Use `node scripts/verify-pwa.cjs` with Playwright, Chromium and Git history containing `58e6257` (v3), `69be404` (v4), `1c986cf` (v5) and `1f734eb` (v6). It serves the app under the GitHub Pages project path with a real service worker and persistent browser profiles. Each older version remains playable after an interrupted update. A successful retry installs the complete v7 shell at the same manifest ID. The test also interrupts each of the new analysis downloads separately and verifies that retry restores it.
 
-Run `node scripts/verify-pwa.cjs --installed` on Linux to include OS installation. Chromium 156 cold-launches both a fresh v6 installation and a v5 installation upgraded in place. Each runs in standalone display mode with networking disabled and the server unavailable. Both comparison themes score answers. The harness also verifies that retrying a failed download preserves work on the current page.
+Run `node scripts/verify-pwa.cjs --installed` on Linux to include OS installation. Chromium 156 cold-launches both a fresh v7 installation and a v6 installation upgraded in place. Each runs in standalone display mode with networking disabled and the server unavailable. The harness verifies that all practice banks still score answers and that the upgraded installation retains its original score and RFI review cards.
 
 ### Saved scores
 
@@ -127,7 +127,15 @@ The unit tests reopen the trainer with the same local storage and compare totals
 
 The Chromium checks save two answers from separate tabs, reload, and compare the scores and the exact RFI cards available for review. With `--installed`, the same profile opens those saved scores in the standalone PWA after shutting down the browser and server. Confirming a reset clears the saved counts and history.
 
+### Practice analysis
+
+The independent reference retains individual answers, then filters and sums them for comparison with the app's rolling totals. It checks 10,023 seeded RFI decisions across both formats and all three dealing modes, and 1,202 flop call/fold decisions. It compares the per-position and per-hand counts, each category's opportunities, expected mixed raises, the two directions of EV loss and the hands returned for review. A separate check fills every possible RFI cell, confirms that repeated answers reuse those cells and restores the full saved record.
+
+A range miss is a raise with a 0% opening frequency or declining a 100% raise. Limp and all-in errors have their own category when offered. Mixed frequency compares accepted decisions against the sum of their answer-time chart frequencies. With at least 20 such answers, Hoeffding's inequality supplies a conservative 95% reference range under independent chart-frequency play. Flop EV loss compares a chosen call or fold to the better of those two actions under the stated checkdown model. Fold has EV zero.
+
+The portrait browser checks open BTN and its 169-cell hand map with real controls, check chart answers and EV display, change both filters and launch a targeted review. A correct replay adds one result to review without changing the original dealing mode's sample. The in-place PWA test also launches targeted review with the server stopped. Older saved scores and recent misses remain available, and analysis counts only answers with the required context.
+
 ## Remaining training questions
 
 - The new comparison game models hidden hands and weighted ranges on the flop. Smaller bet sizes, turn/river decisions and rake would require new solutions for the extended game.
-- Single-hand RFI grading checks whether the action appears in the chart. A frequency drill could offer repeated mixed spots and compare the player's observed raise rate to the chart with a sample size and interval. That would distinguish always raising BTN 87o from using its published 22% mix.
+- A dedicated mixed-frequency drill could repeat the same position and hand enough times for a hand-specific frequency comparison. The current analysis uses the mixed decisions from ordinary practice.

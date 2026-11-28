@@ -12,6 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="stylesheet" href="stats-analysis.css" />
 <title>Poker GTO Trainer</title>
 <style>
 :root{
@@ -642,6 +643,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <div class="score"><b class="num" id="sbBest">0</b><span>最多連続正解</span></div>
     </div>
     <p class="small" id="statsStorageNote" role="status">成績はこの端末のブラウザーに保存されます。</p>
+    <div id="practiceAnalysis"></div>
     <div id="posStats"></div>
     <h3 style="margin-top:18px">間違えたRFIハンド</h3>
     <div id="missList"><p class="small">RFIのミスはまだありません。</p></div>
@@ -661,6 +663,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 <script src="position-solutions.js"></script>
 <script src="stack-drills.js"></script>
 <script src="comparison-ui.js"></script>
+<script src="stats-analysis.js"></script>
+<script src="stats-analysis-ui.js"></script>
 <script>
 "use strict";
 /* ================= Range data (source-based) =================
@@ -750,7 +754,8 @@ var FORMATS={
 var state={format:"6max",mode:"rfi",rfiDealMode:"random",openSize:2.5,
   rangePos:"CO",review:false};
 var custom={}; /* key format|pos|hand -> freq */
-const STATS_STORAGE_KEY = "nlh-poker-trainer.stats.v1";
+const LEGACY_STATS_STORAGE_KEY = "nlh-poker-trainer.stats.v1";
+const STATS_STORAGE_KEY = "nlh-poker-trainer.stats.v2";
 const MAX_RFI_MISSES = 30;
 const STATS_POSITIONS = new Set([
   ...Object.values(FORMATS).flatMap(format => format.positions.filter(pos => pos !== "BB")),
@@ -1117,7 +1122,7 @@ function pickPosition(){
 function nextRfiQuestion(){
   if(state.rfiDealMode!=="cycle"){
     var pos=pickPosition(), cards=drawCards();
-    return {mode:"rfi",heroPos:pos,cards:cards,hk:handKeyFromCards(cards[0],cards[1])};
+    return {mode:"rfi",deal:"random",heroPos:pos,cards:cards,hk:handKeyFromCards(cards[0],cards[1])};
   }
   var cycle=rfiCycles[state.format];
   if(!cycle){
@@ -1130,7 +1135,7 @@ function nextRfiQuestion(){
   }
   var spot=cycle.draw();
   cycle.step=cycle.step%cycle.total+1;
-  return {mode:"rfi",heroPos:spot.pos,hk:spot.hk,cards:dealHandClass(spot.hk),
+  return {mode:"rfi",deal:"cycle",heroPos:spot.pos,hk:spot.hk,cards:dealHandClass(spot.hk),
     cycleStep:cycle.step,cycleTotal:cycle.total};
 }
 function newQuestion(){
@@ -1158,7 +1163,7 @@ function newQuestion(){
     var item=reviewQueue.shift();
     state.format=item.format;
     segSet("segFormat","data-f",item.format);
-    cur={mode:"rfi",heroPos:item.pos,hk:item.hk,cards:item.cards&&item.cards.slice()};
+    cur={mode:"rfi",deal:"review",heroPos:item.pos,hk:item.hk,cards:item.cards&&item.cards.slice()};
     if(cur.cards&&handKeyFromCards(cur.cards[0],cur.cards[1])!==cur.hk) cur.cards=null;
   }else{
     state.review=false;
@@ -1324,7 +1329,7 @@ function renderQuestion(){
     $("boardRow").innerHTML=spot.board.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
     $("potLine").innerHTML="ポット "+cp+"BB"+(callAmt?'　<span class="small">コール '+callAmt+"BB</span>":"");
   }else{
-    $("boardLabel").textContent="プリフロップ";
+    $("boardLabel").textContent=cur.deal==="review"?"プリフロップ・復習":"プリフロップ";
     $("boardRow").innerHTML="";
     $("potLine").textContent="ポット "+blindPot()+"BB";
   }
@@ -1511,7 +1516,8 @@ function showFeedback(picked,freqs,verdictObj,explain,sub){
   revealFeedback();
 }
 function emptyStats() {
-  return {total: 0, correct: 0, streak: 0, best: 0, byPos: {}, misses: []};
+  return {total: 0, correct: 0, streak: 0, best: 0, byPos: {}, misses: [],
+    analysis: typeof PracticeAnalysis === "undefined" ? null : PracticeAnalysis.empty()};
 }
 
 function validSavedMiss(miss) {
@@ -1532,7 +1538,7 @@ function validCount(count) {
 function readSavedStats() {
   let stored;
   try {
-    stored = localStorage.getItem(STATS_STORAGE_KEY);
+    stored = localStorage.getItem(STATS_STORAGE_KEY) ?? localStorage.getItem(LEGACY_STATS_STORAGE_KEY);
     statsStorageAvailable = true;
   } catch {
     statsStorageAvailable = false;
@@ -1558,12 +1564,14 @@ function readSavedStats() {
   }
   const misses = Array.isArray(saved.misses) ? saved.misses.filter(validSavedMiss).slice(0, MAX_RFI_MISSES)
     .map(({hk, pos, cards, format, raiseFreq}) => ({hk, pos, cards, mode: "rfi", format, raiseFreq})) : [];
-  return {total, correct, streak, best, byPos, misses};
+  // An interrupted script load should not overwrite analysis already stored.
+  const analysis = typeof PracticeAnalysis === "undefined" ? saved.analysis ?? null : PracticeAnalysis.restore(saved.analysis, total);
+  return {total, correct, streak, best, byPos, misses, analysis};
 }
 
 function applyStatsChange(score, change) {
   if (change === null) return emptyStats();
-  const {ok, pos, miss} = change;
+  const {ok, pos, miss, analysisEntry} = change;
   score.total++;
   score.correct += Number(ok);
   score.streak = ok ? score.streak + 1 : 0;
@@ -1575,6 +1583,7 @@ function applyStatsChange(score, change) {
     score.misses.unshift(miss);
     if (score.misses.length > MAX_RFI_MISSES) score.misses.pop();
   }
+  if (analysisEntry && typeof PracticeAnalysis !== "undefined") PracticeAnalysis.record(score.analysis, analysisEntry);
   return score;
 }
 
@@ -1587,8 +1596,9 @@ function updateStats(change, onDone) {
     if (saved) {
       stats = pendingStats.reduce(applyStatsChange, saved);
       try {
-        if (stats.total) localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
-        else localStorage.removeItem(STATS_STORAGE_KEY);
+        if (pendingStats[0] === null) localStorage.removeItem(LEGACY_STATS_STORAGE_KEY);
+        // An empty v2 snapshot makes a reset authoritative even when an older tab is still open.
+        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
         pendingStats.length = 0;
       } catch {
         // Keep the unsaved changes in memory and retry on the next answer.
@@ -1608,7 +1618,7 @@ function updateStats(change, onDone) {
     return;
   }
   let acquired = false;
-  navigator.locks.request(STATS_STORAGE_KEY, () => {
+  navigator.locks.request(LEGACY_STATS_STORAGE_KEY, () => {
     acquired = true;
     commit();
   }).catch(error => {
@@ -1617,9 +1627,9 @@ function updateStats(change, onDone) {
   });
 }
 
-function recordResult(ok, pos, showResult, miss = null) {
+function recordResult(ok, pos, showResult, miss = null, analysisEntry = null) {
   const question = cur;
-  updateStats({ok, pos, miss}, () => {
+  updateStats({ok, pos, miss, analysisEntry}, () => {
     if (cur === question) showResult();
   });
 }
@@ -1691,7 +1701,9 @@ function answer(a,sizeVal){
   var sub="出典："+srcLabel()+" "+cur.heroPos+" RFI（100BB）"+(edited?" ※このハンドはセル編集で出典値から変更されています":"");
   const miss = j.ok ? null : {hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi",
     format:state.format,raiseFreq:freqs.raise};
-  recordResult(j.ok, cur.heroPos, () => showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub), miss);
+  const analysisEntry = {kind:"rfi", format:state.format, deal:cur.deal || "random",
+    pos:cur.heroPos, hk:cur.hk, action:a, raiseFreq:freqs.raise};
+  recordResult(j.ok, cur.heroPos, () => showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub), miss, analysisEntry);
 }
 function flopAnswer(a){
   var spot=cur.spot, metrics=flopCallMetrics(spot);
@@ -1712,13 +1724,14 @@ function flopAnswer(a){
   var tied=Math.abs(metrics.ev)<=Number.EPSILON*metrics.finalPot;
   var best=metrics.ev>0?"call":"fold";
   var ok=tied || a===best;
+  const analysisEntry = {kind:"flop", format:state.format, action:a, callEV:tied ? 0 : metrics.ev};
   recordResult(ok, "フロップ", () => {
     v.className="verdict "+(ok?"good":"bad");
     v.textContent=ok?"◎ 正解":"× ミス";
     var result=tied?"両方の期待値が同じです。":"この二択では"+ACTION_JP[best]+"の期待値が高くなります。";
     $("freqList").textContent=result+"あなたは"+ACTION_JP[a]+"を選びました。";
     showResult();
-  });
+  }, null, analysisEntry);
 }
 function answerSize(z){
   if(answered) return; answered=true;
@@ -1828,6 +1841,13 @@ function renderStats(){
       return '<div class="missitem"><span><strong>'+m.hk+"</strong>　"+FORMATS[m.format].label+" "+m.pos+'（RFI）</span><span class="small">回答時のレイズ頻度 '+Math.round(m.raiseFreq*100)+'%</span></div>';
     }).join("");
   }
+  if ($("tab-stats").getAttribute("aria-selected") === "true") {
+    if (typeof PracticeAnalysis !== "undefined" && typeof PracticeAnalysisUI !== "undefined") {
+      PracticeAnalysisUI.render(stats.analysis, {format:state.format, deal:state.rfiDealMode, onReview:startRfiReview});
+    } else {
+      $("practiceAnalysis").textContent = "分析を読み込めませんでした。接続後に再読み込みすると再取得できます。";
+    }
+  }
 }
 
 /* ================= Wiring ================= */
@@ -1882,19 +1902,25 @@ $("rangeToggle").onclick=function(){
   $("rangeChev").textContent=open?"▴":"▾";
 };
 $("resetCustom").onclick=function(){ custom={}; renderRange(); };
-$("reviewBtn").onclick=function(){
-  if(!stats.misses.length){ return; }
-  reviewQueue=stats.misses.slice();
-  state.mode="rfi"; segSet("segMode","data-m","rfi"); state.review=true;
-  showView("train"); newQuestion();
-};
+function startRfiReview(items) {
+  if (!items.length) return;
+  reviewQueue = items.slice();
+  state.mode = "rfi";
+  state.review = true;
+  segSet("segMode", "data-m", "rfi");
+  showView("train");
+  newQuestion();
+  $("qText").focus?.({preventScroll:true});
+  window.scrollTo({top:0});
+}
+$("reviewBtn").onclick=()=>startRfiReview(stats.misses);
 $("clearStats").onclick=function(){
-  if (!window.confirm("保存した成績とRFIのミス履歴をリセットしますか？")) return;
+  if (!window.confirm("保存した成績・分析・RFIの復習履歴をリセットしますか？")) return;
   reviewQueue=[]; state.review=false;
   updateStats(null);
 };
 window.addEventListener("storage", event => {
-  if ((event.key !== STATS_STORAGE_KEY && event.key !== null) || pendingStats.length) return;
+  if (![STATS_STORAGE_KEY, LEGACY_STATS_STORAGE_KEY, null].includes(event.key) || pendingStats.length) return;
   const saved = readSavedStats();
   if (!saved) return;
   stats = saved;

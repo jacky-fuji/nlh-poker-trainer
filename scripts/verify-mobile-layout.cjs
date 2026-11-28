@@ -282,6 +282,74 @@ async function keyboardAccess(page) {
   await page.locator('#compareVerdict').waitFor();
 }
 
+async function analysisAccess(page) {
+  const form = '#analysisFormat';
+  const deal = '#analysisDeal';
+  const zone = '[data-analysis-position="BTN"]';
+  await page.evaluate(() => {
+    const sample = emptyStats();
+    const rfi = (format, deal, pos, hk, action) => {
+      state.format = format;
+      const raiseFreq = getFreq(hk, pos);
+      const ok = action === 'raise' ? raiseFreq > 0 : raiseFreq < 1;
+      return applyStatsChange(sample, {ok, pos, miss: null,
+        analysisEntry: {kind: 'rfi', format, deal, pos, hk, action, raiseFreq}});
+    };
+    state.format = '6max';
+    for (const hk of ALL_HANDS.slice(0, 35)) {
+      const action = getFreq(hk, 'BTN') > 0 ? 'raise' : 'fold';
+      rfi('6max', 'random', 'BTN', hk, action);
+    }
+    rfi('6max', 'random', 'BTN', '72o', 'raise');
+    rfi('9max', 'cycle', 'CO', 'AA', 'fold');
+    applyStatsChange(sample, {ok: false, pos: 'フロップ', miss: null,
+      analysisEntry: {kind: 'flop', format: '6max', action: 'call', callEV: -5.333}});
+    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(sample));
+  });
+  await page.reload();
+  await page.locator('#offlineStatus[data-state="ready"]').waitFor();
+  await page.locator('#tab-stats').click();
+  assert.equal(await page.locator('#analysisRfiTotal').innerText(), '36');
+  assert.equal(await page.locator('#analysisRfiWrong').innerText(), '1');
+  const layout = await page.locator(form + ', ' + deal).evaluateAll(controls => controls.map(control => {
+    const {top, width, height} = control.getBoundingClientRect();
+    return {top, width, height};
+  }));
+  for (const item of layout) assert.ok(item.width >= 44 && item.height >= 44, 'filter touch target');
+  assert.ok(Math.abs(layout[0].top - layout[1].top) < 1, 'analysis filters sit side by side');
+
+  const button = page.locator(zone + ' > summary');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const target = page.locator('[data-analysis-review="outside"][data-position="BTN"]');
+  await target.waitFor();
+  assert.match(await page.locator(zone).innerText(), /72o/);
+  assert.ok((await target.boundingBox()).height >= 44, 'targeted review touch target');
+  await page.locator('#analysisGridToggle-BTN').click();
+  assert.equal(await page.locator('[data-analysis-grid="BTN"] .analysis-cell').count(), 169);
+  await page.locator('#analysisHand-BTN').selectOption('72o');
+  assert.match(await page.locator(zone + ' .analysis-hand-result').innerText(), /72o.*1問.*1回/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'expanded analysis has no horizontal overflow');
+  await page.locator('#analysisFlop > summary').click();
+  assert.match(await page.locator('#analysisFlop').innerText(), /5\.33 BB/);
+
+  await page.locator(form).selectOption('9max');
+  await page.locator(deal).selectOption('cycle');
+  assert.equal(await page.locator('#analysisRfiTotal').innerText(), '1');
+  assert.equal(await page.locator('#analysisRfiWrong').innerText(), '1');
+  assert.match(await page.locator('[data-analysis-position="CO"] > summary').innerText(), /見送り 1/);
+  await page.locator(form).selectOption('6max');
+  await page.locator(deal).selectOption('random');
+  assert.equal(await page.locator(zone).evaluate(details => details.open), true, 'the seat expansion survives filter changes');
+  await target.click();
+  assert.deepEqual(await page.evaluate(() => [state.format, cur.deal, cur.heroPos, cur.hk]), ['6max', 'review', 'BTN', '72o']);
+  await page.locator('#actionRow [data-a="fold"]').click();
+  await page.locator('#feedback.show #verdict.good').waitFor();
+  await page.locator('#tab-stats').click();
+  assert.equal(await page.locator('#analysisRfiTotal').innerText(), '36');
+  assert.match(await page.locator('#analysisReviewSummary').innerText(), /1問中 1問正解/);
+}
+
 async function run() {
   const server = http.createServer(serve);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -314,7 +382,10 @@ async function run() {
           const minTarget = Math.min(...Object.values(summaries).map(row => row.tap));
           console.log(prefix + ': ' + groups.join(', ') + '; smallest answer dimension ' + minTarget.toFixed(1) + 'px');
         }
-        if (!reportOnly) await keyboardAccess(page);
+        if (!reportOnly) {
+          await keyboardAccess(page);
+          await analysisAccess(page);
+        }
       } finally { await context.close(); }
     }
   } finally {

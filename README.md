@@ -17,7 +17,8 @@ The trainer measures chips in big blinds (BB). It uses a 0.5BB small blind and a
 - **Optional math hints** — Pot odds and break-even equity, showdown equity (EQT), and call EV each have three display settings. Show a value immediately, after answering (the default), or keep it hidden. Call EV is the expected gain or loss in BB from calling relative to folding. Display preferences are saved on this device.
 - **Range viewer & editor** — Full 13x13 charts per position. Tap a cell to cycle its frequency (0% → 50% → 100%) and save your own adjustments; edits are reflected in the trainer.
 - **Learn tab** — Position concepts, live-game open sizing (at $1/$3 live, 2–2.5BB opens get called too often; 3BB+ is the practical standard), playing against limpers / isolation raises, and the postflop sizing framework (25% / 33% / 66% / 80% / 120% pot).
-- **Score tracking** — The **成績** tab shows cumulative answers, accuracy, the current and longest correct streak, per-position results and recent RFI mistakes. It saves each graded answer to local storage and restores scores on reopen. **成績をリセット** clears the saved scores and mistakes after confirmation.
+- **Score tracking** — The **成績** tab shows cumulative answers, accuracy, the current and longest correct streak, per-position results and recent RFI mistakes. It saves each graded answer to local storage and restores scores on reopen. **成績をリセット** clears scores, analysis and mistakes after confirmation.
+- **Practice analysis** — In **成績 → RFIの判断分析**, choose the table format and dealing mode. The position bars show wrong answers by category. Open a position to see the relevant opportunity counts, example hands and targeted review. Mixed decisions compare actual raises with the sum of the chart frequencies on the same decisions. The flop summary shows costly calls and folds and their total expected-value gap in BB.
 
 ## Data sources & assumptions
 
@@ -43,7 +44,7 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
 - **Before flying**, install or add the app to the home screen, open it from that icon while connected, and wait for **オフライン準備完了** in the header. You can close the app and launch it from that icon in airplane mode. If preparation fails, reconnect and use **再試行**.
 - The service worker saves the UI, icons and every exercise bank together. It confirms that all files are present before the readiness message appears. A failed update leaves the previous installation available. Dealing, grading and hints run on the device.
-- Scores and math-hint preferences live in the browser's local storage and work offline. Range edits last for the current session.
+- Scores, analysis and math-hint preferences live in the browser's local storage and work offline. Analysis starts with answers graded in this release. Range edits last for the current session.
 
 ## Running locally
 

@@ -2,7 +2,7 @@
    practice bank is on this device. navigator.onLine cannot tell us that. */
 (function () {
   'use strict';
-  const RELEASE = 6;
+  const RELEASE = 7;
   const status = document.getElementById('offlineStatus');
   const retry = document.getElementById('offlineRetry');
   const messages = {
@@ -69,8 +69,13 @@
       }
       const ready = await checkCache(candidate, repairRequested);
       if (ticket !== latestCheck) return;
+      const analysisStyles = new URL('stats-analysis.css', document.baseURI).href;
+      // Some browsers still attach an empty CSSStyleSheet after a failed request.
+      const analysisSheet = Array.from(document.styleSheets).find(sheet => sheet.href === analysisStyles);
       const completePage = typeof FLOP_MATCHUPS !== 'undefined' && typeof POSITION_SOLUTIONS !== 'undefined'
-        && typeof STACK_DRILLS !== 'undefined' && typeof ComparisonPractice !== 'undefined';
+        && typeof STACK_DRILLS !== 'undefined' && typeof ComparisonPractice !== 'undefined'
+        && typeof PracticeAnalysis !== 'undefined' && typeof PracticeAnalysisUI !== 'undefined'
+        && analysisSheet?.cssRules.length > 0;
       if (ready && !completePage) {
         // A script on this open page may have failed before the worker
         // cached a complete copy. Preserve feedback and edits on this page.
