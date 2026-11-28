@@ -199,8 +199,15 @@ async function scoreAcrossTabs(page, site) {
     }), lockName);
     try {
       await Promise.all([rfiAnswer.click(), stackAnswer.click()]);
-      await page.waitForFunction(async name =>
-        (await navigator.locks.query()).pending.filter(lock => lock.name === name).length === 2, lockName);
+      await page.evaluate(async name => {
+        const deadline = performance.now() + 5000;
+        while (performance.now() < deadline) {
+          const {pending} = await navigator.locks.query();
+          if (pending.filter(lock => lock.name === name).length === 2) return;
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        throw new Error('Both answer handlers must queue for the score lock');
+      }, lockName);
     } finally {
       await page.evaluate(() => { window.releaseScoreTestLock(); delete window.releaseScoreTestLock; });
     }
