@@ -1,8 +1,8 @@
 # NLH Poker Trainer
 
-A GTO-based No-Limit Hold'em **cash game** trainer that runs as a **Progressive Web App (PWA)** and works **fully offline** after the first visit.
+A No-Limit Hold'em **cash game** trainer that runs as an installable **Progressive Web App (PWA)**. All practice works offline once the app shows **オフライン準備完了**.
 
-Built for live low-stakes cash games (**$1/$3 and $2/$5**, 100BB effective stacks). Mobile-first, portrait layout, designed for quick, repetitive drilling.
+Built for live **$1/$3 and $2/$5** games. The RFI charts assume 100BB. The flop and comparison exercises specify their own stacks.
 
 ## Features
 
@@ -12,6 +12,8 @@ Built for live low-stakes cash games (**$1/$3 and $2/$5**, 100BB effective stack
 - **Inline range chart** — Under the feedback, a collapsible 13x13 range grid highlights exactly where your hand sits in the opening range for that position, without leaving the question screen.
 - **Flop drills** — 168 different boards support 456 questions across both table formats. There are 148 call/fold matchups. Four have their original price and 144 each offer three different bet sizes. On 48 of those matchups the price changes the correct action. Opponents' hands are given, everyone checks to showdown after a call, and rake is zero.
 - **Bet sizing** — 20 of the flop boards are sizing exercises. They cover a specified betting plan, the pot after one or two calls, the price offered to the last caller, the stack left behind, and turn SPR. All offered sizes satisfying the target are accepted. Each block of three flop questions contains two call/fold decisions and one sizing decision. Each type cycles through its boards before reusing one.
+- **BTN vs BB** — Open **比較ドリル → BTN 対 BB** to act first as BB, act after a check as BTN, or face an all-in from either seat. Six boards, three starting SPRs (1, 4, 8) and explicit weighted ranges give 999 reachable private-hand decisions. Compare the same hand across depths or seats when both situations occur. Each action's EV and the displayed frequencies come from a solved two-action flop game.
+- **Unequal stacks** — **比較ドリル → スタック・ポット** contains 12 pairs (24 questions). Change one player's starting stack and compare the call EV, effective stack, SPR, eligible main/side pots or uncalled refund. The problem states the action taken by any player behind and any equity used for the calculation.
 - **Optional math hints** — Pot odds and break-even equity, showdown equity (EQT), and call EV each have three display settings. Show a value immediately, after answering (the default), or keep it hidden. Call EV is the expected gain or loss from calling relative to folding, in dollars and big blinds. Display preferences are saved on this device.
 - **Range viewer & editor** — Full 13x13 charts per position. Tap a cell to cycle its frequency (0% → 50% → 100%) and save your own adjustments; edits are reflected in the trainer.
 - **Learn tab** — Position concepts, live-game open sizing (at $1/$3 live, 2–2.5BB opens get called too often; 3BB+ is the practical standard), playing against limpers / isolation raises, and the postflop sizing framework (25% / 33% / 66% / 80% / 120% pot).
@@ -19,7 +21,7 @@ Built for live low-stakes cash games (**$1/$3 and $2/$5**, 100BB effective stack
 
 ## Data sources & assumptions
 
-Frequencies are **not** invented or smoothed by a hand-strength model. They are taken verbatim from published solver charts, with one primary source per format, used consistently:
+RFI frequencies come from the following published charts. For the BTN vs BB comparison, the repository includes its own illustrative ranges, game definition, solver and independent verifier.
 
 | Format | Primary source | Assumptions |
 | --- | --- | --- |
@@ -39,8 +41,8 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
 ## PWA / offline
 
-- `manifest.webmanifest` — installable, standalone, portrait.
-- `sw.js` caches the app shell, including the offline matchup data in `flop-matchups.js`. RFI charts are embedded in `index.html`. Dealing and grading run on the device.
+- **Before flying**, install or add the app to the home screen, open it from that icon while connected, and wait for **オフライン準備完了** above the tabs. You can close the app and launch it from that icon in airplane mode. If preparation fails, reconnect and use **再試行**.
+- The service worker saves the UI, icons and every exercise bank together. It confirms that all files are present before the readiness message appears. A failed update leaves the previous installation available. Dealing, grading and hints run on the device.
 - Scores and range edits last for the current session. Math-hint preferences use local storage.
 
 ## Running locally
@@ -70,9 +72,10 @@ From the repository root, run the seeded drill tests, reproduce the matchup bank
 node --test tests/*.test.cjs
 node scripts/generate-flop-matchups.cjs --check
 node scripts/verify-equity.cjs
+node scripts/verify-position-solutions.cjs
 ```
 
-The tests run the app's own question and answer handlers, check the preflop tables against published values, and count every legal turn/river pair for each specified showdown.
+The tests exercise the app's answer handlers and compare showdown equities and strategies to independent calculations. To reproduce the position data, use `python3 scripts/generate-position-solutions.py --check` with NumPy and SciPy. To check offline preparation and a cold launch, use `node scripts/verify-pwa.cjs` with Playwright and Chromium available. On Linux, add `--installed` to install the PWA in a temporary profile and exercise its standalone window with the server stopped.
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 
@@ -80,7 +83,7 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 
 MVP. Known limitations and next steps:
 
-- Heads-up and vs-open drills (blocked on trustworthy published frequency data).
+- Heads-up preflop and vs-open drills with sourced frequencies.
 - Persistent (cross-session) score storage.
 - Turn/river drills with the same action-history rigor as the flop module.
 

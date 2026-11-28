@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="GTO Trainer" />
 <link rel="manifest" href="manifest.webmanifest" />
-<link rel="icon" href="data:," />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <title>Poker GTO Trainer</title>
 <style>
 :root{
@@ -47,6 +48,8 @@ p{margin:0 0 10px}
 .score{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;box-shadow:var(--shadow)}
 .score b{display:block;font-size:1.25rem;line-height:1.15}
 .score span{font-size:.72rem;color:var(--muted);letter-spacing:.04em}
+.offline-prep{margin:0 2px 4px;font-size:.82rem;color:var(--muted)}
+.offline-prep button{margin-left:6px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
 
 /* tabs */
 .tabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;background:var(--bg);padding:8px 0}
@@ -215,6 +218,24 @@ p{margin:0 0 10px}
 .hint-values .small{grid-column:1/-1}
 .math-hints [hidden],#rangeToggle[hidden]{display:none}
 
+/* Paired position and stack practice */
+#comparisonPanel [hidden],#comparisonPanel[hidden],#standardPractice[hidden]{display:none}
+.compare-card{margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.compare-setting{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem;font-weight:700;margin:10px 0}
+.compare-setting select{min-width:0;max-width:100%;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit}
+.compare-deal{display:flex;gap:12px 24px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
+.compare-deal b{display:block;font-size:.85rem}
+.compare-hand{display:flex;gap:4px;margin-top:3px}
+.compare-hand .pcard{width:38px;height:53px}
+.compare-card summary{cursor:pointer;font-weight:700;min-height:44px;padding:9px 0}
+#compareTitle,#compareFeedback{scroll-margin-top:78px}
+.compare-ranges{white-space:pre-line;overflow-wrap:anywhere;font-size:.87rem}
+.compare-context{padding:8px 10px;background:var(--surface2);border-radius:8px;white-space:pre-line}
+.compare-nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.compare-nav button{flex:1 1 40%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-weight:700}
+.compare-nav button:disabled{opacity:.55}
+.compare-nav .primary{background:var(--felt);color:white}
+
 /* feedback */
 .feedback{display:none;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
 .feedback.show{display:block}
@@ -298,6 +319,11 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
     <div class="score"><b class="num" id="sbBest">0</b><span>ベスト</span></div>
   </div>
 
+  <p class="offline-prep">
+    <span id="offlineStatus" role="status" data-state="preparing">オフライン用の問題を準備しています…</span>
+    <button type="button" id="offlineRetry" hidden>再試行</button>
+  </p>
+
   <nav class="tabs" role="tablist" aria-label="画面切替">
     <button role="tab" id="tab-train" aria-selected="true" data-view="train">練習</button>
     <button role="tab" id="tab-range" aria-selected="false" data-view="range">レンジ表</button>
@@ -319,6 +345,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       <div class="seg" id="segMode">
         <button data-m="rfi" aria-pressed="true">RFI<span class="sub">自分が最初のレイズか</span></button>
         <button data-m="flop" aria-pressed="false">フロップ<span class="sub">ポットオッズとサイズ</span></button>
+        <button data-m="compare" aria-pressed="false">比較ドリル<span class="sub">ポジションとスタック</span></button>
       </div>
     </div>
     <div class="setrow">
@@ -336,6 +363,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       </select>
       <span class="small" id="rfiCycleProgress" aria-live="polite" hidden></span>
     </div>
+    <div id="standardPractice">
     <p class="note" id="sizeNote"></p>
 
     <div class="tablebox">
@@ -369,7 +397,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
             <label>EQT<select id="hintEquity" aria-controls="equityHint">
               <option value="after">回答後</option><option value="always">常に表示</option><option value="never">非表示</option>
             </select></label>
-            <label>コールEV<select id="hintEv" aria-controls="evHint">
+            <label><span id="hintEvLabel">コールEV</span><select id="hintEv" aria-controls="evHint compareActionEv">
               <option value="after">回答後</option><option value="always">常に表示</option><option value="never">非表示</option>
             </select></label>
           </fieldset>
@@ -380,6 +408,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
           <div id="equityHint" hidden><dt>EQT（エクイティ）</dt><dd class="num" id="equityValue"></dd><dd class="small" id="equityCalc"></dd></div>
           <div id="evHint" hidden><dt>コールEV</dt><dd class="num" id="evValue"></dd><dd class="small">フォールドを $0 とした期待損益。EQT × コール後のポット − コール額。</dd></div>
         </dl>
+        <p class="num small" id="compareActionEv" aria-live="polite" hidden></p>
       </section>
     </div>
     <div class="actions" id="actionRow"></div>
@@ -409,6 +438,58 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       </div>
       <button class="nextbtn" id="nextBtn">次のハンド →</button>
     </div>
+    </div>
+    <section id="comparisonPanel" aria-label="比較ドリル" hidden>
+      <div class="setrow">
+        <span class="lab">比較するテーマ</span>
+        <div class="seg" id="compareThemes">
+          <button data-theme="position" aria-pressed="true">BTN 対 BB</button>
+          <button data-theme="stack" aria-pressed="false">スタック・ポット</button>
+        </div>
+      </div>
+      <p class="note" id="compareStatus" role="status" hidden></p>
+      <div id="compareContent">
+        <div class="compare-card">
+          <h2 id="compareTitle" tabindex="-1"></h2>
+          <label class="compare-setting" id="compareNodeControl">行動場面
+            <select id="compareNode">
+              <option value="bbOpen">BBが先に行動</option>
+              <option value="btnAfterCheck">BBのチェック後にBTNが行動</option>
+              <option value="btnVsJam">BTNがBBのオールインに対応</option>
+              <option value="bbVsJam">チェックしたBBがオールインに対応</option>
+            </select>
+          </label>
+          <p class="small" id="compareSelectionNote" aria-live="polite" hidden></p>
+          <p class="small" id="compareMeta"></p>
+          <div class="compare-deal" id="compareDeal">
+            <div><b>フロップ</b><div class="compare-hand" id="compareBoard"></div></div>
+            <div><b id="compareHandLabel"></b><div class="compare-hand" id="compareHand"></div></div>
+          </div>
+          <p class="compare-context" id="compareHistory"></p>
+          <p id="compareSituation"></p>
+          <details id="compareRanges">
+            <summary>両者のレンジとモデルの前提</summary>
+            <p class="compare-ranges" id="compareRangesText"></p>
+          </details>
+        </div>
+        <p class="qtext" id="compareQuestion"></p>
+        <div id="compareQuestionHints"></div>
+        <div class="actions" id="compareActions"></div>
+        <div class="compare-card" id="compareFeedback" aria-live="polite" tabindex="-1" hidden>
+          <div class="verdict" id="compareVerdict"></div>
+          <p id="compareReason"></p>
+          <p class="small" id="comparePolicy"></p>
+          <div id="compareFeedbackHints"></div>
+        </div>
+        <div class="compare-nav" aria-label="比較する局面を選ぶ">
+          <button id="compareOtherSeat"></button>
+          <button id="compareSameSeatDepth"></button>
+          <button id="comparePair" hidden>条件を変えて比較</button>
+          <button id="compareRepeat">この問題をもう一度</button>
+          <button id="compareNext" class="primary">次の問題へ</button>
+        </div>
+      </div>
+    </section>
   </section>
 
   <!-- ============ RANGE ============ -->
@@ -489,14 +570,15 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 
     <div class="lcard">
       <h2>出典・前提（頻度データについて）</h2>
-      <p>このアプリの頻度は、公開されているソルバー由来チャートの実数値を一次資料として採用しています。資料ごとに数値が割れる場合は平均せず、<strong>主資料を1つ決めて一貫して使う</strong>方針です。</p>
+      <p>RFIのレイズ頻度は卓の形式ごとに、下記の公開チャートの掲載値を使います。BTN対BBの比較ドリルでは、問題に表示したレンジと選択肢で計算した頻度を使います。</p>
       <ul class="tight">
         <li><span class="tag">主資料 6-max</span><strong>Sharkling のプリフロップ・ソルバーチャート</strong>（solver-core エンジンによる解、100bb・6-maxキャッシュ）。オープン率は UTG 16.6% / MP 21.5% / CO 29.6% / BTN 49.3% / SB 40.6%（出典公表値）。混合ハンドは「87o:0.22」のような頻度表記をそのまま採用しています（例：BTNの87oはレイズ22%）。</li>
         <li><span class="tag">主資料 9-max</span><strong>PokerMadman の公開スターティングハンドチャート</strong>（100bb・純粋戦略：レンジ内＝レイズ、レンジ外＝フォールド）。UTG 11.0% / UTG+1 12.4% / LJ 19.5% / BTN 44.8% 等、レンジ表記とコンボ数が明示された資料です。混合頻度は出典にないため作っていません。本アプリの「MP」は出典のUTG+2、「MP+1」はLJに対応します。</li>
         <li><span class="tag">照合資料</span>GTO Mentor の100bb 6-maxチャートでは UTG 17% / BTN 35.1%、BTNの87oはレイズ10%と、主資料とは数値が割れます。ソルバーの前提（レーキ設定やゲームツリー）が違えば解も変わるためで、本アプリは混在を避けて Sharkling に統一しています。</li>
-        <li><span class="tag">前提</span>開始時の有効スタックは100BB。練習のオープンサイズは通常2.5BB、SBは3BBです。サイズを変えても同じ掲載レンジでアクションを採点します。</li>
+        <li><span class="tag">RFIの前提</span>開始時の有効スタックは100BB。練習のオープンサイズは通常2.5BB、SBは3BBです。サイズを変えても同じ掲載レンジでアクションを採点します。</li>
         <li><span class="tag">SBのリンプ</span>Sharklingの6-max SBはレイズ頻度のみ掲載しています。練習では「レイズ」と「レイズしない（リンプまたはフォールド）」の2択です。PokerMadmanの9-max SBはレイズ／フォールドのチャートです。</li>
         <li><span class="tag">対象範囲</span>プリフロップは6-max・9-maxのRFIを扱います。フロップのコールとフォールドは指定された手札での期待値を比べて採点し、ベットサイズは設問で指定した方針に合うかを採点します。</li>
+        <li><span class="tag">比較ドリル</span>BTN対BBは開始ポット12BB、SPR 1・4・8で、チェックとオールインに絞ったゲームを解いています。スタック・ポット問題では各席の拠出額と獲得資格から計算し、EQTを使う問題は前提値を明記します。</li>
         <li><span class="tag">セル編集</span>レンジ表であなたが編集した頻度は、出典値に対するあなた自身の調整として金枠で表示され、練習の判定にも反映されます。</li>
       </ul>
       <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。</p>
@@ -526,11 +608,15 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
   </section>
 
   <footer>
-    前提：NLHEキャッシュ 100BB。頻度データの出典：6-max RFI＝Sharkling ソルバーチャート、9-max RFI＝PokerMadman 公開チャート（いずれも2026-11-28取得）。詳細は「学ぶ」タブの「出典・前提」。全データを端末内に内蔵しているため、一度読み込めばオフラインでも練習できます。
+    <p>搭乗前にホーム画面に追加し、そのアイコンからオンラインで一度開いてください。画面上部に「オフライン準備完了」と表示されれば、機内モードで起動できます。</p>
+    RFIは100BBのNLHEキャッシュを想定しています。6-maxはSharkling、9-maxはPokerMadmanの公開チャートを使用しています（2026-11-28取得）。各問題のスタックと前提は出題画面で確認できます。
   </footer>
 </div>
 
 <script src="flop-matchups.js"></script>
+<script src="position-solutions.js"></script>
+<script src="stack-drills.js"></script>
+<script src="comparison-ui.js"></script>
 <script>
 "use strict";
 /* ================= Range data (source-based) =================
@@ -825,11 +911,10 @@ function flopCallMetrics(spot){
   return {pot:pot,call:call,finalPot:finalPot,required:call/finalPot,equity:equity,
     ev:equity===null ? null : equity*finalPot-call};
 }
-function renderMathHints(){
-  var slot=$(answered?"feedbackHints":"questionHints"), panel=$("mathHints");
+function paintMathHints(slotId,metrics,equityDetail){
+  var slot=$(slotId), panel=$("mathHints");
   if(panel.parentNode!==slot) slot.appendChild(panel);
-  var spot=cur.spot, metrics=cur.mode==="flop" && spot.type==="act" ? flopCallMetrics(spot) : null;
-  var showOdds=!!metrics && hintVisible("odds");
+  var showOdds=!!metrics && metrics.call>0 && hintVisible("odds");
   var showEquity=!!metrics && metrics.equity!==null && hintVisible("equity");
   var showEv=!!metrics && metrics.ev!==null && hintVisible("ev");
   $("oddsHint").hidden=!showOdds;
@@ -838,24 +923,37 @@ function renderMathHints(){
   $("oddsValue").textContent=showOdds ? (metrics.pot/metrics.call).toFixed(2)+" 対 1" : "";
   $("oddsCalc").textContent=showOdds ? "必要EQT "+(metrics.required*100).toFixed(1)+"%（コール額 $"+metrics.call+" ÷ コール後のポット $"+metrics.finalPot+"）。" : "";
   $("equityValue").textContent=showEquity ? (metrics.equity*100).toFixed(1)+"%" : "";
-  $("equityCalc").textContent=showEquity ? "ターン・リバーの全 "+spot.showdown.runouts+" 通りでのポットの取り分。引き分けは勝者の人数で等分します。" : "";
+  $("equityCalc").textContent=showEquity ? equityDetail : "";
   var evText="";
   if(showEv){
     var sign=metrics.ev>0?"+":metrics.ev<0?"−":"";
     evText=sign+"$"+Math.abs(metrics.ev).toFixed(2)+"（"+sign+(Math.abs(metrics.ev)/stakesBB()).toFixed(2)+" BB）";
   }
   $("evValue").textContent=evText;
+  $("compareActionEv").hidden=true;
+  $("compareActionEv").textContent="";
+  return {odds:showOdds,equity:showEquity,ev:showEv};
+}
+function renderMathHints(){
+  if(cur.mode==="compare"){
+    if(typeof ComparisonPractice!=="undefined") ComparisonPractice.hints();
+    return;
+  }
+  var spot=cur.spot, metrics=cur.mode==="flop" && spot.type==="act" ? flopCallMetrics(spot) : null;
+  $("hintEvLabel").textContent="コールEV";
+  var detail=metrics && spot.showdown ? "ターン・リバーの全 "+spot.showdown.runouts+" 通りでのポットの取り分。引き分けは勝者の人数で等分します。" : "";
+  var visible=paintMathHints(answered?"feedbackHints":"questionHints",metrics,detail);
   var note="";
   if(cur.mode==="rfi"){
-    note="RFIではオープン頻度を学びます。計算ヒントは、相手の手を指定したフロップのコール問題で使えます。";
+    note="RFIではオープン頻度を学びます。数値のヒントはフロップのコール問題や、比較ドリルのBTN対BBで確認できます。";
   }else if(!metrics){
     note="ここではチェックを受けてベットサイズを選びます。計算ヒントはコール額と相手の手を指定した問題で使えます。";
   }else if(metrics.equity===null && (hintVisible("equity")||hintVisible("ev"))){
     note="EQTとコールEVを求めるには、相手のハンドまたはレンジが必要です。";
-  }else if(answered && (showEquity||showEv)){
+  }else if(answered && (visible.equity||visible.ev)){
     var hands=Object.entries(spot.showdown.opponents).map(function(entry){return entry[0]+" "+entry[1].join(" ");});
     note="固定ハンド "+hands.join(" ／ ")+"。コール後は全員がリバーまでチェックし、レーキはゼロとします。";
-  }else if(!answered && !showOdds && !showEquity && !showEv && Object.values(hintTiming).includes("after")){
+  }else if(!answered && !visible.odds && !visible.equity && !visible.ev && Object.values(hintTiming).includes("after")){
     note="回答後に計算結果を表示します。";
   }
   $("hintContext").hidden=!note;
@@ -922,13 +1020,17 @@ function pricedFlopSpots(matchup, dealNumber){
 
 /* Draw each choice once per shuffle. At a cycle boundary, keep the last
    choice from also being the first item in the next shuffle. */
-function makeCycleDraw(choices){
+function makeCycleDraw(choices, firstChoice){
   let remaining=[], last;
   return function(){
     if(!remaining.length){
       remaining=shuffleInPlace(choices.slice());
       const end=remaining.length-1;
-      if(end>0 && remaining[end]===last){
+      if(firstChoice!==undefined){
+        const first=remaining.indexOf(firstChoice);
+        if(first>=0) [remaining[end],remaining[first]]=[remaining[first],remaining[end]];
+        firstChoice=undefined;
+      }else if(end>0 && remaining[end]===last){
         const other=Math.floor(Math.random()*end);
         [remaining[end],remaining[other]]=[remaining[other],remaining[end]];
       }
@@ -986,6 +1088,22 @@ function newQuestion(){
   $("feedback").className="feedback";
   collapseInlineRange();
   var mode=state.mode;
+  var compare=mode==="compare";
+  $("comparisonPanel").hidden=!compare;
+  $("standardPractice").hidden=compare;
+  if(compare){
+    $("rfiDealControls").hidden=true;
+    state.review=false;
+    if(typeof ComparisonPractice!=="undefined") ComparisonPractice.next();
+    else {
+      cur={mode:"compare"};
+      $("compareContent").hidden=true;
+      $("compareStatus").hidden=false;
+      $("compareThemes").querySelectorAll("button").forEach(function(button){button.disabled=true;});
+      $("compareStatus").textContent="比較ドリルを読み込めませんでした。RFI・フロップの練習は続けられます。接続後に再読み込みしてください。";
+    }
+    return;
+  }
   if(state.review&&reviewQueue.length&&mode==="rfi"){
     var item=reviewQueue.shift();
     state.format=item.format;
@@ -1536,6 +1654,7 @@ function renderStats(){
 
 /* ================= Wiring ================= */
 wireMathHints();
+if(typeof ComparisonPractice!=="undefined") ComparisonPractice.wire();
 function showView(name){
   document.querySelectorAll(".tabs button").forEach(function(b){
     b.setAttribute("aria-selected",b.getAttribute("data-view")===name?"true":"false");
@@ -1561,11 +1680,17 @@ function segSet(id,attr,val){
     x.setAttribute("aria-pressed",x.getAttribute(attr)===String(val)?"true":"false");
   });
 }
-segWire("segFormat","data-f",function(v){ state.format=v; state.review=false; newQuestion(); renderRange(); });
+segWire("segFormat","data-f",function(v){
+  state.format=v; state.review=false;
+  if(cur.mode!=="compare") newQuestion();
+  renderRange();
+});
 segWire("segMode","data-m",function(v){ state.mode=v; state.review=false; newQuestion(); });
 segWire("segStakes","data-s",function(v){
   state.stakes=v; state.review=false;
-  if(cur.cycleStep&&!answered) renderQuestion(); else newQuestion();
+  if(cur.mode==="compare"){
+    if(typeof ComparisonPractice!=="undefined") ComparisonPractice.render();
+  }else if(cur.cycleStep&&!answered) renderQuestion(); else newQuestion();
   renderRange();
 });
 $("rfiDealMode").onchange=function(){
@@ -1598,11 +1723,24 @@ renderScore(); renderStats(); renderRange();
 newQuestion();
 </script>
 <script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW registration failed', e); });
-  });
+// Keep a retry available even if the readiness script is the interrupted download.
+function offlineStartupFailed(script) {
+  const status = document.getElementById('offlineStatus');
+  const retry = document.getElementById('offlineRetry');
+  status.setAttribute('data-state', 'error');
+  status.textContent = 'オフラインの準備を開始できませんでした。接続を確認して再試行してください。';
+  retry.hidden = false;
+  retry.onclick = function () {
+    retry.hidden = true;
+    status.setAttribute('data-state', 'preparing');
+    status.textContent = 'オフライン用の問題を準備しています…';
+    const next = document.createElement('script');
+    next.src = script.src;
+    next.onerror = function () { offlineStartupFailed(next); };
+    script.replaceWith(next);
+  };
 }
 </script>
+<script src="offline-ready.js" onerror="offlineStartupFailed(this)"></script>
 </body>
 </html>

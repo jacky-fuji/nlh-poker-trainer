@@ -319,6 +319,10 @@ function checkAppModels(app) {
     " graded call/fold responses. The best action changes with the price on " + priceSensitive + " new flops.");
 }
 
-const app = loadTrainer();
-checkEvaluator(app);
-checkAppModels(app);
+module.exports = {enumerateShowdown};
+
+if (require.main === module) {
+  const app = loadTrainer();
+  checkEvaluator(app);
+  checkAppModels(app);
+}

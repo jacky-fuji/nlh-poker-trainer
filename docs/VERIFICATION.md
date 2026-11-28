@@ -1,6 +1,6 @@
 # Drill verification
 
-Verified 2026-11-28. The question-count comparison uses `aa18477`, the preceding version on this branch. The original release was `9f247fb`.
+Verified 2026-11-28. The comparison drills extend release `58e6257`. The earlier eight-board flop bank was in `aa18477`.
 
 ## Reproduce
 
@@ -10,6 +10,7 @@ Run from the repository root with Node.js (verified with 24.22.3). These command
 node --test tests/*.test.cjs
 node scripts/generate-flop-matchups.cjs --check
 node scripts/verify-equity.cjs
+node scripts/verify-position-solutions.cjs
 ```
 
 To repeat the comparison against the current public charts, run
@@ -18,6 +19,27 @@ position and hand for each differing percentage and exits with an error if a
 source page or chart grid cannot be read.
 
 The tests load the app's scripts in document order with a small DOM adapter. The simulations operate the same controls and answer handlers as a player. They print the seed, number of scored questions and coverage for each condition.
+
+## BTN vs BB and unequal-stack comparisons
+
+The BTN vs BB game starts with 12BB in the pot. The two seats have equal stacks behind, set to 12, 48 or 96BB. BB can check or shove. BTN can check back or shove after a check. Each player facing a shove can fold or call. A check-back or called shove leads directly to a showdown. Each seat begins with 18 explicitly weighted two-card combinations before the board is dealt. The two practice ranges overlap and are given in full in the app. A seat comparison changes both the player's range and the observed action history.
+
+The generator constructs a linear program for each of six boards at all three depths. It computes the compatible private deals from the product of the two range weights and removes card collisions. The posterior range at each decision includes the frequency with which each possible opponent hand took the observed actions. Practice cycles through the eligible decisions so even rare hands receive an exercise. The frequencies shown after answering describe play at that specific decision. The checked-in solutions can be reproduced with `python3 scripts/generate-position-solutions.py --check` (Python 3.12, NumPy 2.3.5, SciPy 1.17.0). Players receive these data with the installed app.
+
+| Independent check | Result |
+| --- | --- |
+| Compatible BB and BTN private-hand pairs | 1,406 across the six boards, with 131 overlapping pairs excluded |
+| Unordered turn and river runouts | All 1,391,940 checked with a separate best-five-of-seven evaluator, including 40,635 splits |
+| Hand, public decision and depth | 999 reachable, 147 with zero reach excluded from practice |
+| Grading | 128 decisions tied within 0.000001 starting pots, including 118 mixed strategies. Both actions receive credit for a tie. |
+| Gain from each seat independently switching to its best response | The largest sum across the 18 games was below 0.000000000001 BB. Best responses use only the player's own cards and public history. |
+| Sensitivity to the training variables | 84 board/hand/decision combinations have a strict change of best action across at least two depths. In 34 board/hand/depth comparisons the two seats have different strict best actions in corresponding situations. |
+
+For example, on A♠7♦2♣ with BTN holding A♦5♦ after a BB check, the check/shove EVs at SPR 1 are +10.55/+12.39BB. At SPR 8 they are +10.39/+8.48BB. These figures include the player's expected share of the existing 12BB pot and apply to the specified betting tree.
+
+The unequal-stack drills contain 12 pairs of questions with one starting stack changed in each pair. The reference tests account for contributions a chip at a time and compare 1,960 ledgers to the app's pot layers and refunds. They also check every displayed numeric answer against independently worked examples. With 35% equity and a starting pot of 20BB, calling a 20BB shove gives +1BB and calling an 80BB shove gives −17BB. One three-way example has distinct main- and side-pot equities and changes from +2BB to −6BB.
+
+Across both table formats and both stake settings the tests submit both actions on every eligible BTN/BB decision (7,992 answers) and every offered answer on the stack problems (384 answers). Related-hand navigation, duplicate submissions, hidden actions and the three hint timings also have regression tests.
 
 ## Question count and repetition
 
@@ -89,9 +111,11 @@ The generator scores seven cards directly. The independent reference takes the b
 
 All 27 combinations of the three display settings were checked before and after answering. Switching a setting preserves the current hand and score. Tests also cover stored and corrupted preferences, denied storage access, and clearing stale numbers when changing to RFI or a checked-to sizing spot.
 
-Chromium tests checked controls at widths of 320, 375 and 768 pixels. Through real DOM handlers they completed 1,332 flop decisions and both full RFI coverage passes, checking rendered cards, seats, values and feedback. The service worker upgraded from v2 to v3 with a warm HTTP cache. After a fresh install, a new tab opened offline with all 456 questions available. A deliberately failed initial matchup download left the 24 inline questions playable and successful reload restored the full bank.
+Use `node scripts/verify-pwa.cjs` with Playwright and Chromium available. It serves the app under the GitHub Pages project path and uses the browser's real service worker and a persistent profile. It checks the cached shell against the source, interrupts a critical download, retries it, and upgrades a v3 installation with a warm HTTP cache. It then clears the HTTP cache, shuts down both server and browser, reopens with networking disabled and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL. Mobile controls were also checked at widths of 320, 375 and 768 pixels. This automated run uses Chromium on Linux with a mobile viewport.
+
+Run `node scripts/verify-pwa.cjs --installed` on Linux to include the OS installation test. Chromium 156 installed the PWA, relaunched it from a stopped browser with the server unavailable, and reported standalone display mode and offline network status. Both comparison themes scored answers in the installed window. The test removes its temporary installation afterward. It also verifies that a failed download can be retried without discarding an existing score or edited range.
 
 ## Remaining training questions
 
-- The flop EVs describe specified opposing hands. To train play against unknown hands, a next step is to supply explicit weighted opponent ranges, account for card removal and compare call EV across those ranges. Future betting or rake would also change the EV model.
+- The new comparison game models hidden hands and weighted ranges on the flop. Smaller bet sizes, turn/river decisions and rake would require new solutions for the extended game.
 - Single-hand RFI grading checks whether the action appears in the chart. A frequency drill could offer repeated mixed spots and compare the player's observed raise rate to the chart with a sample size and interval. That would distinguish always raising BTN 87o from using its published 22% mix.
