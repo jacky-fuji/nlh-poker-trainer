@@ -107,13 +107,12 @@ test('a new cycle avoids an immediate repeat even when the shuffle draws the pre
   assert.equal(app.stats.total, 0);
 });
 
-test('format, stakes, modes, tabs and missed-hand review preserve the session cycles', () => {
+test('formats, modes, tabs and missed-hand review preserve the session cycles', () => {
   const app = loadTrainer({seed: 229});
   assert.equal(app.$('rfiDealMode').value, 'random');
   dealMode(app, 'cycle');
   const first = app.cur;
   for (const tab of ['range', 'learn', 'stats', 'train']) app.$('tab-' + tab).onclick();
-  select(app, 'segStakes', 'data-s', '25');
   assert.equal(app.cur, first);
   assert.equal(app.cur.cycleStep, 1);
   assert.equal(app.stats.total, 0);
@@ -122,7 +121,7 @@ test('format, stakes, modes, tabs and missed-hand review preserve the session cy
   const miss = app.cur;
   play(app, 'allin');
   assert.equal(app.stats.total, 1);
-  select(app, 'segStakes', 'data-s', '13');
+  app.$('nextBtn').onclick();
   assert.equal(app.cur.cycleStep, 2);
   select(app, 'segMode', 'data-m', 'flop');
   assert.equal(app.$('rfiDealControls').hidden, true);
@@ -134,7 +133,6 @@ test('format, stakes, modes, tabs and missed-hand review preserve the session cy
 
   app.$('reviewBtn').onclick();
   assert.equal(app.state.format, '9max');
-  assert.equal(app.state.stakes, '25');
   assert.equal(spotKey(app), miss.heroPos + '|' + miss.hk);
   assert.deepEqual(app.cur.cards, miss.cards);
   assert.equal(app.$('rfiCycleProgress').hidden, true);

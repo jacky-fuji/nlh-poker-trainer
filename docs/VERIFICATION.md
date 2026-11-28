@@ -39,7 +39,7 @@ For example, on A♠7♦2♣ with BTN holding A♦5♦ after a BB check, the che
 
 The unequal-stack drills contain 12 pairs of questions with one starting stack changed in each pair. The reference tests account for contributions a chip at a time and compare 1,960 ledgers to the app's pot layers and refunds. They also check every displayed numeric answer against independently worked examples. With 35% equity and a starting pot of 20BB, calling a 20BB shove gives +1BB and calling an 80BB shove gives −17BB. One three-way example has distinct main- and side-pot equities and changes from +2BB to −6BB.
 
-Across both table formats and both stake settings the tests submit both actions on every eligible BTN/BB decision (7,992 answers) and every offered answer on the stack problems (384 answers). Related-hand navigation, duplicate submissions, hidden actions and the three hint timings also have regression tests.
+Across both table formats the tests submit both actions on every eligible BTN/BB decision (3,996 answers) and every offered answer on the stack problems (192 answers). Related-hand navigation, duplicate submissions, hidden actions and the three hint timings also have regression tests.
 
 ## Question count and repetition
 
@@ -52,22 +52,20 @@ The previous flop bank selected one of eight boards uniformly with replacement. 
 | Flop call/fold | 148 boards and matchups | 436 (4 original + 144 × 3 prices) |
 | Flop sizing | 20 boards | 20 |
 
-The two table formats share the 456 flop questions. All 168 boards have distinct unordered rank triples, so changing only suits or card order cannot increase the count. Stakes and random stacks add no questions to these counts.
+The two table formats share the 456 flop questions. All 168 boards have distinct unordered rank triples, so changing only suits or card order cannot increase the count. Random stack displays add no questions to these counts.
 
-The trainer deals flops in blocks of three, shuffling two call/fold exercises and one sizing exercise within each block. Each kind shuffles through its boards and each added matchup cycles through all three bet sizes. In a fresh session the first 60 flops have 60 distinct boards, all 168 boards appear by draw 222, and all 456 exercises appear by draw 666. Mode, table and stakes changes preserve these queues until reload. In the separate RFI coverage mode, tests scored two complete passes for each format (4,394 questions), including mixed-frequency actions. Normal RFI dealing still samples physical card combinations.
+The trainer deals flops in blocks of three, shuffling two call/fold exercises and one sizing exercise within each block. Each kind shuffles through its boards and each added matchup cycles through all three bet sizes. In a fresh session the first 60 flops have 60 distinct boards, all 168 boards appear by draw 222, and all 456 exercises appear by draw 666. Mode and table changes preserve these queues until reload. In the separate RFI coverage mode, tests scored two complete passes for each format (4,394 questions), including mixed-frequency actions. Normal RFI dealing samples physical card combinations.
 
 ## Scored drills
 
-| Format | Mode | $1/$3 | $2/$5 |
-| --- | --- | ---: | ---: |
-| 6-max | RFI | 500 | 500 |
-| 6-max | Flop | 1,332 | 1,332 |
-| 9-max | RFI | 500 | 500 |
-| 9-max | Flop | 1,332 | 1,332 |
+| Format | Normal RFI | Flop | Full RFI cycles | Comparison drills |
+| --- | ---: | ---: | ---: | ---: |
+| 6-max | 1,000 | 1,332 | 1,690 | 2,094 |
+| 9-max | 1,000 | 1,332 | 2,704 | 2,094 |
 
-All 7,328 decisions in this matrix produced the expected score. The 5,328 flops comprised 3,552 call/fold and 1,776 sizing decisions. In every format/stakes group, the test submitted both call and fold at every price and tried every legal sizing choice on every sizing board. Submitting an answer twice recorded one result. Together with the two complete RFI coverage passes above, the simulations scored 11,722 questions.
+All 13,246 decisions in this matrix produced the expected score, with blinds fixed at 0.5BB and 1BB. The 2,664 regular flops comprised 1,776 call/fold and 888 sizing decisions. Each format exercised both answers at all 436 prices and all legal sizing choices at all 20 sizing boards. Submitting an answer twice recorded one result.
 
-The tests check position and action order, unique cards, stacks, posted blinds, the pot and call amounts against a separate contribution ledger, minimum and pot-sized raises, and the format/hand/stakes restored by RFI miss review. Sizing targets cover the pot after one or two calls, the price for the last caller, chips left, turn SPR and bet budgets. Percentages use the displayed values (33% means 0.33). A bet must be at least 1BB and fit in the stack. Exploratory raises and jams leave the call/fold decision available.
+The tests check position and action order, unique cards, stacks, posted blinds, the pot and call amounts against a separate contribution ledger, minimum and pot-sized raises, and the format and hand restored by RFI miss review. Sizing targets cover the pot after one or two calls, the price for the last caller, chips left, turn SPR and bet budgets. Percentages use the displayed values (33% means 0.33). A bet must be at least 1BB and fit in the stack. Exploratory raises and jams leave the call/fold decision available.
 
 ## RFI tables and dealing
 
@@ -91,29 +89,37 @@ Each call/fold exercise specifies the live opponents' hole cards. Unknown cards,
 | A♦ 9♣ 3♠ · K♦ Q♦ | BB A♥ J♥, CO 9♠ 8♠ | 67 / 0 / 903 | 7.42% | 22.22% | −5.33 BB |
 | T♣ 9♦ 2♠ · J♣ J♦ | BB A♣ T♥ | 790 / 0 / 990 | 79.80% | 30.77% | +19.12 BB |
 
-In the three-way $1/$3 example above, the starting pot is $36, BB bets $24 and CO calls $24. BTN faces $24 with $84 in the pot. Calling makes a $108 pot and requires 24/108 = 22.22% equity. BTN's share is 67/903, so the EV of calling relative to folding is `(67/903) × $108 − $24 = −$15.99`. A pot-sized raise goes to `$24 + $108 = $132`.
+In the three-way example above, the starting pot is 12BB, BB bets 8BB and CO calls 8BB. BTN faces 8BB with 28BB in the pot. Calling makes a 36BB pot and requires 8/36 = 22.22% equity. BTN's share is 67/903, so the EV of calling relative to folding is `(67/903) × 36 − 8 ≈ −5.33BB`. A pot-sized raise goes to `8 + 36 = 44BB`.
 
 The 144 added matchups use 72 heads-up and 72 three-way hands. Within each group there are 18 each of unpaired rainbow, two-tone, monotone and paired boards. The generator deals from the remaining cards with fixed seed `0x464c4f50`, and fills six equity bands per group and texture. Sampling deliberately gives equal weight to different training situations. The per-matchup equity itself is exact.
 
 For each of these 144, the caller faces a quarter-pot, two-thirds-pot or one-and-a-half-pot bet on the same board against the same hand(s). Exactly 48 matchups favor a call at every price, 48 favor folding at every price, and 48 switch. For example, K♣6♠ against 9♣7♣ on A♣6♣4♣ wins 312 of 990 runouts (31.52% EQT, no ties). In a 12BB starting pot the three bets of 3, 8 and 18BB give call EVs of +2.67, +0.82 and −2.87BB respectively.
 
-The generator scores seven cards directly. The independent reference takes the best five of seven for every player on all **140,169 runouts** across 148 matchups (75 heads-up and 73 three-way). All stored wins and two- and three-way splits agree. The reference also checks the precise hole cards assigned to the bettor and caller, all 436 prices at both stakes and both answers, totaling 1,744 grading checks against exact integer pot shares. The evaluator checks include all 2,598,960 five-card hands, 7,462 distinct hand strengths, wheel straights, kickers and split pots. Display values are rounded after grading.
+The generator scores seven cards directly. The independent reference takes the best five of seven for every player on all **140,169 runouts** across 148 matchups (75 heads-up and 73 three-way). All stored wins and two- and three-way splits agree. The reference also checks the precise hole cards assigned to the bettor and caller, both answers at all 436 prices, and the resulting 872 grades against exact integer pot shares. The evaluator checks include all 2,598,960 five-card hands, 7,462 distinct hand strengths, wheel straights, kickers and split pots. Display values are rounded after grading.
 
 ## Corrections from the original version
 
 - The original 20% action threshold rejected 18 chart-supported choices. These included a 4% BTN raise with 84s and the 20% UTG fold with 98s (floating-point subtraction put it just below the threshold). Every positive-frequency action is now accepted. The 6-max SB question uses raise / non-raise because the source does not break out limps and folds. [Sharkling BTN](https://sharkling.io/preflop-poker-charts/btn) · [Sharkling SB](https://sharkling.io/preflop-poker-charts/sb)
-- Opening pots and steal break-even rates now use the actual blinds. For an SB raise to 3BB at $2/$5, the incremental risk is $13 against a $7 pot. The pure steal breaks even versus folding if BB folds 65% of the time, assuming the additional investment is lost whenever BB continues.
-- Flop cash amounts scale together from BB, preserving the pot price and start-of-street SPR at both stakes. Pot-sized raise totals include callers' chips.
+- Opening pots and steal break-even rates use the posted blinds. For an SB raise to 3BB, the incremental risk is 2.5BB against a 1.5BB pot. The pure steal breaks even versus folding if BB folds 62.5% of the time, assuming the additional investment is lost whenever BB continues.
+- Flop amounts and EVs use BB throughout. Pot-sized raise totals include callers' chips.
 - Previously the flush-draw exercise presented the chance to make a flush as estimated equity. Its checkdown EV now uses the full showdown outcome against the specified opponent. Raise/jam previews and bet-sizing targets have distinct purposes. Sizing questions accept every offered amount that satisfies their stated plan.
-- Mistake history retains the RFI format, stakes, hand and answer-time raise frequency. Replaying a mistake restores its table context and applies the current range edits.
+- Mistake history retains the RFI format, hand and answer-time raise frequency. Replaying a mistake restores its table context and applies the current range edits.
 
 ## Hint settings and offline use
 
 All 27 combinations of the three display settings were checked before and after answering. Switching a setting preserves the current hand and score. Tests also cover stored and corrupted preferences, denied storage access, and clearing stale numbers when changing to RFI or a checked-to sizing spot.
 
-Use `node scripts/verify-pwa.cjs` with Playwright and Chromium available. It serves the app under the GitHub Pages project path and uses the browser's real service worker and a persistent profile. It checks the cached shell against the source, interrupts a critical download, retries it, and upgrades a v3 installation with a warm HTTP cache. It then clears the HTTP cache, shuts down both server and browser, reopens with networking disabled and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL. Mobile controls were also checked at widths of 320, 375 and 768 pixels. This automated run uses Chromium on Linux with a mobile viewport.
+### Portrait practice
 
-Run `node scripts/verify-pwa.cjs --installed` on Linux to include the OS installation test. Chromium 156 installed the PWA, relaunched it from a stopped browser with the server unavailable, and reported standalone display mode and offline network status. Both comparison themes scored answers in the installed window. The test removes its temporary installation afterward. It also verifies that a failed download can be retried without discarding an existing score or edited range.
+Run `node scripts/verify-mobile-layout.cjs` with Playwright and Chromium. It measures from the top of the viewport to the bottom of the last enabled answer with the default disclosures closed. It tests both formats, every RFI opening seat with a pair, suited and offsuit hand, both dealing modes and the second-step raise amounts. It renders all 436 call/fold prices, all 20 sizing boards, all 999 reachable BTN/BB decisions and all 24 stack questions.
+
+At 320×568, 375×667 and 390×844 CSS pixels, the table and mode selectors share a row and primary answer targets are at least 44×44. At the smallest viewport, the lowest answer ended 523px from the top, leaving 45px below it. For a six-max BTN holding A♠K♠ at 375×667, the answer row moved from 1,692px in `69be404` to 457px. The checks also cover horizontal overflow, table labels, cards, keyboard access and score updates. Going back from the RFI raise amounts restores the same unscored hand. Opening an explanation or a range chart uses the scrollable space below the question.
+
+### Offline launch and updates
+
+Use `node scripts/verify-pwa.cjs` with Playwright, Chromium and Git history containing `58e6257` (v3) and `69be404` (v4). It serves the app under the GitHub Pages project path with a real service worker and persistent browser profiles. Each older version remains playable after an interrupted update. A successful retry installs the complete v5 shell at the same manifest ID. The test then clears the HTTP cache, shuts down the server and browser, reopens offline and exercises RFI, flop, BTN vs BB and unequal-stack questions from the manifest start URL.
+
+Run `node scripts/verify-pwa.cjs --installed` on Linux to include OS installation. Chromium 156 cold-launched both a fresh v5 installation and a v4 installation upgraded in place. Each opened in standalone display mode with networking disabled and the server unavailable. Both comparison themes scored answers. The harness also verifies that retrying a failed download preserves the current session's score and edited range.
 
 ## Remaining training questions
 

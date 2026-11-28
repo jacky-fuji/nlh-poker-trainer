@@ -86,9 +86,9 @@ function loadTrainer({seed = 20261128, storage = new Map()} = {}) {
   for (const tag of markup.matchAll(/<[\w-]+\s+([^<>]*?\bid="([^"]+)"[^<>]*)>/g)) {
     elements.set(tag[2], new Element(tag[1]));
   }
-  // The format, mode and stake controls already exist at script startup.
-  for (const group of markup.matchAll(/<div class="seg" id="([^"]+)">([\s\S]*?)<\/div>/g)) {
-    elements.get(group[1]).innerHTML = group[2];
+  // These button groups are authored in HTML and wired during startup.
+  for (const group of markup.matchAll(/<([a-z]+)\b[^>]*\bid="(segFormat|segMode|compareThemes)"[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    elements.get(group[2]).innerHTML = group[3];
   }
   const document = {
     getElementById: id => elements.get(id) || null,

@@ -6,7 +6,7 @@
   const retry = document.getElementById('offlineRetry');
   const messages = {
     preparing: 'オフライン用の問題を準備しています…',
-    ready: 'オフライン準備完了 · 機内モードで全ドリルを使えます。',
+    ready: 'オフライン準備完了',
     reload: '全ドリルを保存しました。再読み込みすると、この画面でも全問を使えます。',
     error: 'オフライン用の保存が完了していません。接続と端末の空き容量を確認してください。',
     unsupported: 'このブラウザーではオフライン保存を利用できません。'
@@ -51,7 +51,7 @@
       channel.port1.onmessage = event => {
         clearTimeout(timer);
         channel.port1.close();
-        resolve(event.data?.version === 4 && event.data.ready === true);
+        resolve(event.data?.release === 5 && event.data.ready === true);
       };
       worker.postMessage({type: 'nlh-offline-status', repair}, [channel.port2]);
     });

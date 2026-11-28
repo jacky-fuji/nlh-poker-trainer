@@ -35,7 +35,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   font-size:16px;line-height:1.55}
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
 button{font:inherit;cursor:pointer}
-.wrap{max-width:600px;margin:0 auto;padding:0 12px 96px}
+.wrap{max-width:600px;margin:0 auto;padding:0 max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 h1{font-size:1.35rem;margin:0}
 h2{font-size:1.12rem;margin:0 0 8px}
 h3{font-size:1rem;margin:0 0 6px}
@@ -48,24 +48,38 @@ p{margin:0 0 10px}
 .score{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;box-shadow:var(--shadow)}
 .score b{display:block;font-size:1.25rem;line-height:1.15}
 .score span{font-size:.72rem;color:var(--muted);letter-spacing:.04em}
-.offline-prep{margin:0 2px 4px;font-size:.82rem;color:var(--muted)}
-.offline-prep button{margin-left:6px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.offline-prep{margin:0;font-size:.75rem;line-height:1.4;color:var(--muted)}
+.offline-prep:has(#offlineStatus[data-state="error"],#offlineStatus[data-state="reload"]){flex-basis:100%}
+.offline-prep button{margin-left:6px;padding:3px 10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
 
 /* tabs */
-.tabs{position:sticky;top:0;z-index:20;display:flex;gap:6px;background:var(--bg);padding:8px 0}
-.tabs button{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--ink);
-  border-radius:999px;padding:10px 4px;font-weight:700;font-size:.95rem;min-height:44px}
-.tabs button[aria-selected="true"]{background:var(--felt);color:#fff;border-color:var(--felt)}
+.app-header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;
+  background:var(--bg);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 2px}
+.tabs{display:flex;align-items:center;flex:1 1 191px;max-width:340px}
+.tabs button{flex:auto;min-width:44px;min-height:44px;padding:5px 3px;border:0;border-bottom:3px solid transparent;
+  background:transparent;color:var(--muted);font-weight:700;font-size:.86rem;white-space:nowrap}
+.tabs button[aria-selected="true"]{border-bottom-color:var(--gold);color:var(--ink)}
 .view{display:none}
 .view.active{display:block}
 
 /* setting rows */
 .setrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
 .setrow .lab{font-size:.8rem;font-weight:700;color:var(--muted);width:100%}
+.practice-selectors{display:grid;grid-template-columns:minmax(98px,2fr) minmax(155px,3.25fr);align-items:end;gap:8px;margin:5px 0 8px}
+.selector-label{display:block;margin:0 0 2px;font-size:.76rem;font-weight:700;color:var(--muted)}
+.practice-selectors .seg{display:grid;gap:2px;padding:2px;background:var(--surface2);border:1px solid var(--line);border-radius:10px}
+.practice-selectors #segFormat{grid-template-columns:repeat(2,minmax(44px,1fr))}
+.practice-selectors #segMode{grid-template-columns:minmax(44px,.85fr) minmax(58px,1.1fr) minmax(44px,1fr)}
+.practice-selectors .seg button{min-height:44px;min-width:0;padding:3px 1px;border:0;border-radius:7px;background:transparent;font-size:.88rem;white-space:nowrap}
+.practice-selectors .seg button[aria-pressed="true"]{background:var(--felt);color:white}
 .rfi-deal[hidden]{display:none}
-.rfi-deal label{font-size:.8rem;font-weight:700;color:var(--muted)}
-.rfi-deal select{min-height:44px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;
-  background:var(--surface);color:var(--ink);font:inherit}
+.rfi-deal{margin:6px 0;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.rfi-deal summary{min-height:44px;padding:10px 0;font-size:.88rem;font-weight:700;cursor:pointer}
+.rfi-deal summary span{margin-left:4px;color:var(--muted);font-size:.8rem}
+.rfi-deal label{font-weight:700;font-size:.85rem;margin-right:6px}
+.rfi-deal select{min-height:44px;padding:4px 7px;border:1px solid var(--line);border-radius:7px;background:var(--surface2);color:var(--ink);font:inherit}
+.rfi-deal p{margin:6px 0}
+.rfi-deal #dealHelp{margin:6px 0 10px}
 .seg{display:flex;flex:1;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 auto;border:1px solid var(--line);background:var(--surface);color:var(--ink);
   border-radius:10px;padding:9px 8px;font-weight:700;min-height:44px;font-size:.92rem}
@@ -75,91 +89,57 @@ p{margin:0 0 10px}
 .note{background:#fdf6e0;border:1px solid #e8d48a;color:#5c4a08;border-radius:10px;padding:10px 12px;font-size:.88rem;margin:0 0 12px}
 @media (prefers-color-scheme: dark){.note{background:#2c2410;border-color:#6b5518;color:#ecd28a}}
 
-/* table scene : oval table like real poker apps */
-.tablebox{background:var(--surface2);border:1px solid var(--line);border-radius:20px;
-  padding:12px 10px 12px;color:#eaf5ee;box-shadow:var(--shadow)}
-.sitmeta{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
-.pill{background:#20362a;border:1px solid #33503f;border-radius:999px;color:#dcefe2;
-  padding:3px 10px;font-size:.78rem;font-weight:600}
-.pill.hero{background:var(--gold);color:#221a05;border-color:var(--gold)}
-.oval-wrap{position:relative;height:348px;max-width:520px;margin:0 auto}
-.felt-oval{position:absolute;left:3%;right:3%;top:6%;bottom:6%;
-  background:radial-gradient(ellipse at 50% 42%,var(--felt2),var(--felt) 74%);
-  border:10px solid var(--rail);border-radius:50%;
-  box-shadow:inset 0 0 0 3px rgba(255,215,130,.35),inset 0 0 44px rgba(0,0,0,.45),var(--shadow)}
-.felt-oval::after{content:"";position:absolute;left:7%;right:7%;top:9%;bottom:9%;
-  border:1.5px solid rgba(255,255,255,.16);border-radius:50%;pointer-events:none}
-.center-info{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:62%;text-align:center;z-index:2}
-.boardrow{display:flex;gap:5px;justify-content:center;min-height:58px;align-items:center;margin:2px 0 4px}
-.boardrow .pcard{width:44px;height:62px}
-.boardrow .pcard .r{font-size:1.1rem}.boardrow .pcard .s{font-size:1rem}
-.boardlabel{font-size:.72rem;color:#bcd8c6;text-align:center;letter-spacing:.08em}
-.potline{text-align:center;font-weight:800;font-size:.98rem;color:#fff}
-.potline .small{color:#bcd8c6}
-/* seats plotted around the oval */
-.pseat{position:absolute;transform:translate(-50%,-50%);width:82px;text-align:center;z-index:3}
-.pseat .avatar{width:46px;height:46px;margin:0 auto;border-radius:50%;
-  background:linear-gradient(180deg,#2c4a3a,#16281f);border:2.5px solid #8fb8a2;color:#eaf5ee;
-  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.68rem;letter-spacing:.02em;
-  box-shadow:0 3px 8px rgba(0,0,0,.4);position:relative}
-.pseat .avatar .backs{position:absolute;top:-9px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
-.pseat .avatar .backs i{display:block;width:11px;height:15px;border-radius:2px;
-  background:repeating-linear-gradient(45deg,#7c1f1f,#7c1f1f 3px,#a33333 3px,#a33333 6px);border:1px solid #5d1414}
-.pseat .pinfo{margin-top:3px;background:rgba(8,20,14,.88);border:1px solid rgba(255,255,255,.25);
-  border-radius:8px;padding:2px 3px;line-height:1.25}
-.pseat .ppos{display:block;font-size:.72rem;font-weight:800;color:#fff;white-space:nowrap}
-.pseat .pstack{display:block;font-size:.66rem;font-weight:600;color:#bcd8c6;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pseat .pstatus{display:inline-block;margin-top:2px;font-size:.62rem;font-weight:800;border-radius:999px;padding:1px 7px;
-  background:rgba(255,255,255,.16);color:#dcefe2;white-space:nowrap}
-.pseat.folded{opacity:.42}
-.pseat.folded .avatar{filter:grayscale(.7)}
-.pseat.villain .avatar{border-color:#e07a5f;background:linear-gradient(180deg,#6e2a20,#3d1710)}
-.pseat.villain .pstatus{background:#c0392b;color:#fff}
-.pseat.caller .avatar{border-color:#7db8dd;background:linear-gradient(180deg,#274b63,#142a3a)}
-.pseat.caller .pstatus{background:#3f8fbf;color:#fff}
-.pseat.inhand .pstatus{background:#2e7d5b;color:#fff}
-.action-history{margin:12px auto 2px;max-width:520px;background:rgba(8,20,14,.55);
-  border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:7px 10px;
-  font-size:.8rem;font-weight:700;color:#dcefe2;line-height:1.5;text-align:center}
-.action-history .ah-lab{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.06em;
-  color:#bcd8c6;margin-right:6px}
-.action-history .ah-hero{color:var(--gold)}
-.pseat.hero{width:100px}
-.pseat.hero .avatar{width:54px;height:54px;border-color:var(--gold);background:linear-gradient(180deg,#8a6414,#54400c);font-size:.78rem}
-.pseat.hero .pinfo{border-color:var(--gold)}
-.pseat.hero .pstatus{background:var(--gold);color:#221a05}
-.dealerbtn{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;
-  background:#fdfdf8;border:2px solid #c9c9bc;color:#222;font-weight:900;font-size:.8rem;z-index:4;
-  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.5)}
-.betchip{position:absolute;transform:translate(-50%,-50%);z-index:4;background:#fdf6e0;color:#5c4a08;
-  border:1.5px dashed #c9922e;border-radius:999px;font-size:.64rem;font-weight:800;padding:1px 7px;
-  box-shadow:0 2px 5px rgba(0,0,0,.35);white-space:nowrap}
-@media (max-width:420px){
-  .oval-wrap{height:318px}
-  .pseat{width:70px}.pseat.hero{width:88px}.pseat .avatar{width:40px;height:40px;font-size:.6rem}
-  .pseat.hero .avatar{width:47px;height:47px}
-  .pseat .ppos{font-size:.66rem}.pseat .pstack{font-size:.6rem}
-  .boardrow .pcard{width:38px;height:54px}
-}
-
-/* seat label fit: hero label and stack lines must never wrap or clip */
-.pseat .pstack{letter-spacing:-.03em}
-.pseat.hero .ppos{font-size:.7rem}
-.oval-wrap.nine .pseat{width:64px}
-.oval-wrap.nine .pseat .avatar{width:36px;height:36px}
-.oval-wrap.nine .pseat .ppos{font-size:.62rem}
-.oval-wrap.nine .pseat .pstack{font-size:.56rem}
-.oval-wrap.nine .pseat .pstatus{font-size:.56rem;padding:1px 5px}
-.oval-wrap.nine .pseat.hero{width:78px}
-@media (max-width:420px){
-  .pseat{width:76px}
-  .pseat.hero{width:104px}
-  .pseat .pstack{font-size:.58rem}
-  .pseat.hero .ppos{font-size:.64rem}
-  .oval-wrap.nine .pseat{width:60px}
-  .oval-wrap.nine .pseat.hero{width:76px}
-  .oval-wrap.nine .pseat .pstack{font-size:.52rem}
+/* The rail, seat labels and board share one compact play area. */
+.tablebox{background:linear-gradient(145deg,#193a2e,#122b21);border:1px solid #28493a;border-radius:16px;
+  color:#f2f6ee;box-shadow:var(--shadow);overflow:hidden}
+.oval-wrap{position:relative;height:clamp(168px,48vw,230px);max-width:520px;margin:0 auto}
+.felt-oval{position:absolute;inset:9% 6% 8%;background:radial-gradient(ellipse at 50% 40%,#215c45,#124332 78%);
+  border:5px solid #896a46;border-radius:50%;box-shadow:inset 0 0 0 1px #bd9b65,0 2px 6px #071c14}
+.felt-oval::after{content:"";position:absolute;inset:5px;border:1px solid rgba(233,224,171,.22);border-radius:50%;pointer-events:none}
+.center-info{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;z-index:1}
+.boardrow{display:flex;gap:4px;justify-content:center;margin:2px 0}
+.boardrow:empty{display:none}
+.boardrow .pcard{width:34px;height:40px;border-radius:5px}
+.boardrow .pcard .r{font-size:1rem}.boardrow .pcard .s{font-size:.88rem}
+.boardlabel{font-size:.66rem;line-height:1.25;color:#d3e4d4}
+.potline{font-weight:800;font-size:.88rem;line-height:1.35;color:#fff;white-space:nowrap}
+.potline .small{display:block;font-size:.7rem;color:#d9e8dc}
+.pseat{position:absolute;transform:translate(-50%,-50%);width:56px;text-align:center;z-index:2}
+.pinfo{background:#173629;border:1px solid #8da08b;border-radius:7px;color:white;padding:2px 1px;line-height:1.1}
+.ppos,.pstack{display:block;white-space:nowrap}
+.ppos{font-size:.76rem;font-weight:800}
+.pstack{font-size:.68rem;font-weight:600;color:#e4eddd;font-variant-numeric:tabular-nums}
+.pseat.folded .pinfo{border-color:#6c7f70;background:#34483c;color:#e4eae4}
+.pseat.folded .ppos::after{content:" ×";font-size:.68rem;color:#bdc8bc}
+.pseat.hero .pinfo{background:#f5cf82;border-color:#fff0c7;color:#312514}
+.pseat.hero .pstack{color:#44321a}
+.pseat.villain .pinfo{border-color:#eab86b}
+.pseat.caller .pinfo{border-color:#9bc9e2}
+.pseat .pstatus{display:table;position:relative;left:50%;transform:translateX(-50%);margin:-1px 0 0;
+  border-radius:4px;padding:1px 3px;white-space:nowrap;font-size:.64rem;font-weight:750;line-height:1.15;background:#dbebdd;color:#143e28}
+.pseat.villain .pstatus{background:#f0d094;color:#422c11}
+.pseat.caller .pstatus{background:#c6e2ef;color:#163c50}
+.pseat .seat-owner,.pseat.folded .pstatus,.pseat.hero .pstatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dealerbtn{position:absolute;right:-5px;top:-4px;width:15px;height:15px;border-radius:50%;background:#fff9ed;
+  border:1px solid #b9ac8f;color:#30291a;font:800 .6rem/13px system-ui;text-align:center}
+.hero-strip{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 8px 4px}
+.hero-hand-label{font-size:.85rem;font-weight:650;line-height:1.3;color:#f1f4eb}
+.hero-hand-label b{font-weight:800;color:#f8d58b}
+.hero-hand-label .hand-class{margin-left:7px;color:#c5d7ca;font-size:.78rem}
+.action-history{border-top:1px solid #385849;padding:4px 9px 5px;font-size:.76rem;font-weight:550;line-height:1.45;
+  background:#112a20;color:#e1eadf}
+.ah-lab{font-weight:800;color:#bbd0be;margin-right:7px}
+.ah-hero{color:#f3d18e;font-weight:750}
+.spot-details{margin:8px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.spot-details summary{cursor:pointer;min-height:44px;padding:10px 12px;font-size:.87rem;font-weight:700}
+.spot-details .sitmeta{display:flex;flex-wrap:wrap;gap:5px;padding:0 10px 6px}
+.spot-details .pill{background:var(--surface2);border:1px solid var(--line);border-radius:6px;
+  padding:2px 6px;font-size:.77rem;font-weight:600}
+.spot-details .note{background:none;border:0;color:var(--muted);margin:0;padding:2px 11px 10px;font-size:.8rem}
+@media(max-width:360px){
+  .pseat{width:48px}
+  .pseat .ppos{font-size:.72rem}
+  .boardrow .pcard{width:30px;height:36px}
 }
 
 /* playing cards */
@@ -171,15 +151,19 @@ p{margin:0 0 10px}
 .pcard.red{color:#c0271b}
 .pcard.back{background:repeating-linear-gradient(45deg,#7c1f1f,#7c1f1f 6px,#932828 6px,#932828 12px);border-color:#5d1414}
 .pcard.empty{background:rgba(255,255,255,.08);border:1.5px dashed rgba(255,255,255,.35);box-shadow:none}
-.herocards{display:flex;gap:10px;justify-content:center;margin:10px 0 2px}
-.herocards .pcard{width:64px;height:88px}
-.herocards .pcard .r{font-size:1.65rem}
-.herocards .pcard .s{font-size:1.45rem}
-.hero-hand-label{text-align:center;font-weight:800;font-size:1.05rem;color:var(--ink)}
-.hero-hand-label .small{color:var(--muted);font-weight:600}
-
+.herocards{display:flex;align-items:center;gap:4px}
+.herocards .pcard{width:43px;height:31px;flex-direction:row;gap:2px;border-radius:5px}
+.herocards .pcard .r{font-size:1.14rem}
+.herocards .pcard .s{font-size:1rem}
 /* actions */
 .qtext{text-align:center;font-weight:700;margin:14px 0 10px}
+#qText{text-align:left;font-size:.93rem;line-height:1.4;font-weight:650;margin:7px 2px 6px}
+#qText .known-hands{display:flex;flex-wrap:wrap;gap:2px 12px;font-weight:700}
+#qText .known-hands b{font-size:.78rem;color:var(--muted);margin-right:4px}
+#qText .hole-card{white-space:nowrap}
+#qText .hole-card.red{color:#af2d24}
+@media(prefers-color-scheme:dark){#qText .hole-card.red{color:#ff9c8e}}
+#qText .call-task{display:block;font-size:.86rem;margin-top:1px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions.four{grid-template-columns:1fr 1fr}
 .actions .a-allin{background:#5d1a12;border-color:#8a2f1f;color:#ffe1d6}
@@ -197,6 +181,16 @@ p{margin:0 0 10px}
 .sizeopts button{border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);
   padding:12px 2px;font-weight:800;min-height:56px;font-size:1rem}
 .sizeopts button .sub{display:block;font-size:.68rem;font-weight:600;color:var(--muted)}
+
+#actionRow{gap:6px}
+#actionRow.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+#actionRow button,#sizeRow button{min-width:0;min-height:45px;padding:4px 2px;border-radius:9px;font-size:.89rem;line-height:1.25}
+#actionRow .sub,#sizeRow .sub{font-size:.66rem;line-height:1.25}
+#sizeRow{gap:5px}
+#cancelRaise{display:block;min-height:44px;margin:3px 0 0 auto;padding:3px 8px;border:0;
+  color:var(--muted);background:transparent;font-size:.82rem;text-decoration:underline}
+#cancelRaise[hidden]{display:none}
+@media(max-width:339px){#actionRow{gap:4px} #actionRow.four button{font-size:.82rem}}
 
 /* Optional calculations for the current decision */
 .math-hints{margin:10px 0;padding:0 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -220,25 +214,64 @@ p{margin:0 0 10px}
 
 /* Paired position and stack practice */
 #comparisonPanel [hidden],#comparisonPanel[hidden],#standardPractice[hidden]{display:none}
-.compare-card{margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
-.compare-setting{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem;font-weight:700;margin:10px 0}
-.compare-setting select{min-width:0;max-width:100%;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit}
-.compare-deal{display:flex;gap:12px 24px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
-.compare-deal b{display:block;font-size:.85rem}
-.compare-hand{display:flex;gap:4px;margin-top:3px}
-.compare-hand .pcard{width:38px;height:53px}
-.compare-card summary{cursor:pointer;font-weight:700;min-height:44px;padding:9px 0}
-#compareTitle,#compareFeedback{scroll-margin-top:78px}
+#compareThemes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+#compareThemes button,.compare-nav button,#compareActions button{min-height:44px;line-height:1.25;padding:8px 4px}
+.compare-card{margin:6px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+.compare-case{display:grid;gap:6px}
+.compare-case h2,.compare-case p{margin:0}
+.compare-case h2{font-size:1.04rem;line-height:1.35}
+.compare-setting{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem;font-weight:700;margin:8px 0}
+.compare-setting select{min-width:0;max-width:100%;height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit}
+.compare-deal{display:flex;gap:8px 22px;align-items:flex-end;flex-wrap:wrap}
+.compare-deal b{display:block;font-size:.8rem;color:var(--muted)}
+.compare-hand{display:flex;gap:4px;margin-top:2px}
+.compare-hand .pcard{width:36px;height:47px}
+.compare-detail summary{display:flex;align-items:center;min-height:44px;padding:8px 0;font-weight:700;cursor:pointer}
+.compare-detail summary::before{content:"▸";margin-right:6px}
+.compare-detail[open] summary::before{content:"▾"}
+#compareTitle,#compareFeedback,#compareQuestionHints{scroll-margin-top:64px}
 .compare-ranges{white-space:pre-line;overflow-wrap:anywhere;font-size:.87rem}
-.compare-context{padding:8px 10px;background:var(--surface2);border-radius:8px;white-space:pre-line}
-.compare-nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.compare-nav button{flex:1 1 40%;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-weight:700}
+.compare-context,#compareSituation{white-space:pre-line;font-size:.9rem;line-height:1.42;overflow-wrap:anywhere}
+.compare-context{padding:5px 8px;background:var(--surface2);border-radius:6px}
+#compareQuestion{margin:0;text-align:left;font-size:1rem;font-weight:700;line-height:1.4}
+#compareActions{gap:6px}
+#compareActions button{font-size:.96rem}
+#compareActions.stack-choices{grid-template-columns:repeat(4,minmax(0,1fr))}
+.compare-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.compare-nav button{border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-weight:700}
 .compare-nav button:disabled{opacity:.55}
 .compare-nav .primary{background:var(--felt);color:white}
+.compare-outcome{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;border-top:1px solid var(--line);padding-top:6px}
+.compare-outcome .verdict,.compare-outcome .compare-nav{margin:0}
+.compare-outcome .compare-nav button{min-width:68px}
+/* Keep selected values together beside the decision. Opening the settings
+   restores the full explanations and formulas below the controls. */
+#compareQuestionHints .math-hints{display:flex;flex-direction:column;margin:6px 0;padding:0 10px}
+#compareQuestionHints details{order:3}
+#compareQuestionHints details[open]{order:-1}
+#compareQuestionHints details summary::after{content:"・計算式"}
+#compareQuestionHints .hint-values{display:flex;gap:6px}
+#compareQuestionHints .hint-values>div:not([hidden]){display:block;flex:1 1 0;padding:4px 0;border:0}
+#compareQuestionHints .hint-values dt{font-size:.78rem}
+#compareQuestionHints .hint-values .small{display:none}
+#compareQuestionHints details[open]~.hint-values{display:block}
+#compareQuestionHints details[open]~.hint-values>div:not([hidden]){display:grid;border-top:1px solid var(--line)}
+#compareQuestionHints details[open]~.hint-values .small{display:block}
+#compareQuestionHints #compareActionEv{order:1;margin:3px 0;font-weight:700;color:var(--ink)}
+#compareQuestionHints #hintContext{order:2;margin:3px 0}
+@media(max-width:360px){
+  #compareThemes{margin-bottom:3px}
+  .compare-case{gap:3px;margin-top:4px;padding:7px 10px}
+  .compare-context{padding:4px 6px}
+  .compare-outcome{padding-top:3px}
+}
 
 /* feedback */
 .feedback{display:none;margin-top:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
 .feedback.show{display:block}
+.feedback-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:8px;scroll-margin-top:72px}
+.feedback-head .verdict{margin:0}
+.feedback-head .nextbtn{width:auto;min-height:44px;margin:0;padding:7px 14px;font-size:.93rem}
 .verdict{font-size:1.15rem;font-weight:800;margin-bottom:6px}
 .verdict.good{color:var(--green-d)}
 @media (prefers-color-scheme: dark){.verdict.good{color:#5fd598}}
@@ -312,79 +345,82 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 <body>
 <div class="wrap">
 
-  <div class="scorebar" aria-label="現在の成績">
-    <div class="score"><b class="num" id="sbTotal">0</b><span>ハンド数</span></div>
-    <div class="score"><b class="num" id="sbAcc">—</b><span>正答率</span></div>
-    <div class="score"><b class="num" id="sbStreak">0</b><span>連続正解</span></div>
-    <div class="score"><b class="num" id="sbBest">0</b><span>ベスト</span></div>
-  </div>
-
-  <p class="offline-prep">
-    <span id="offlineStatus" role="status" data-state="preparing">オフライン用の問題を準備しています…</span>
-    <button type="button" id="offlineRetry" hidden>再試行</button>
-  </p>
-
-  <nav class="tabs" role="tablist" aria-label="画面切替">
-    <button role="tab" id="tab-train" aria-selected="true" data-view="train">練習</button>
-    <button role="tab" id="tab-range" aria-selected="false" data-view="range">レンジ表</button>
-    <button role="tab" id="tab-learn" aria-selected="false" data-view="learn">学ぶ</button>
-    <button role="tab" id="tab-stats" aria-selected="false" data-view="stats">成績</button>
-  </nav>
+  <header class="app-header">
+    <nav class="tabs" role="tablist" aria-label="画面切替">
+      <button role="tab" id="tab-train" aria-selected="true" data-view="train">練習</button>
+      <button role="tab" id="tab-range" aria-selected="false" data-view="range">レンジ表</button>
+      <button role="tab" id="tab-learn" aria-selected="false" data-view="learn">学ぶ</button>
+      <button role="tab" id="tab-stats" aria-selected="false" data-view="stats">成績</button>
+    </nav>
+    <p class="offline-prep">
+      <span id="offlineStatus" role="status" data-state="preparing">オフライン準備中…</span>
+      <button type="button" id="offlineRetry" hidden>再試行</button>
+    </p>
+  </header>
 
   <!-- ============ TRAIN ============ -->
   <section class="view active" id="view-train">
-    <div class="setrow">
-      <span class="lab">テーブル形式</span>
-      <div class="seg" id="segFormat">
-        <button data-f="6max" aria-pressed="true">6-max<span class="sub">Sharkling ソルバー解</span></button>
-        <button data-f="9max" aria-pressed="false">9-max<span class="sub">ライブ フルリング</span></button>
+    <div class="practice-selectors">
+      <div role="group" aria-labelledby="formatLabel">
+        <span class="selector-label" id="formatLabel">テーブル形式</span>
+        <div class="seg" id="segFormat">
+          <button data-f="6max" aria-pressed="true">6-max</button>
+          <button data-f="9max" aria-pressed="false">9-max</button>
+        </div>
       </div>
-    </div>
-    <div class="setrow">
-      <span class="lab">練習モード</span>
-      <div class="seg" id="segMode">
-        <button data-m="rfi" aria-pressed="true">RFI<span class="sub">自分が最初のレイズか</span></button>
-        <button data-m="flop" aria-pressed="false">フロップ<span class="sub">ポットオッズとサイズ</span></button>
-        <button data-m="compare" aria-pressed="false">比較ドリル<span class="sub">ポジションとスタック</span></button>
+      <div role="group" aria-labelledby="modeLabel">
+        <span class="selector-label" id="modeLabel">練習モード</span>
+        <div class="seg" id="segMode">
+          <button data-m="rfi" aria-pressed="true">RFI</button>
+          <button data-m="flop" aria-pressed="false">フロップ</button>
+          <button data-m="compare" aria-pressed="false" aria-label="比較ドリル">比較</button>
+        </div>
       </div>
-    </div>
-    <div class="setrow">
-      <span class="lab">ステークス（ブラインドとドル換算）</span>
-      <div class="seg" id="segStakes">
-        <button data-s="13" aria-pressed="true">$1/$3</button>
-        <button data-s="25" aria-pressed="false">$2/$5</button>
-      </div>
-    </div>
-    <div class="setrow rfi-deal" id="rfiDealControls">
-      <label for="rfiDealMode">RFIの出題方式</label>
-      <select id="rfiDealMode">
-        <option value="random">通常の配札（52枚から2枚）</option>
-        <option value="cycle">全ハンドを一巡</option>
-      </select>
-      <span class="small" id="rfiCycleProgress" aria-live="polite" hidden></span>
     </div>
     <div id="standardPractice">
-    <p class="note" id="sizeNote"></p>
+    <p class="note" id="flopBankWarning" role="status" hidden>追加の問題を読み込めませんでした。再読み込みすると再取得できます。</p>
 
     <div class="tablebox">
-      <div class="sitmeta" id="sitMeta"></div>
       <div class="oval-wrap" id="ovalWrap">
         <div class="felt-oval">
           <div class="center-info">
             <div class="boardlabel" id="boardLabel"></div>
-            <div class="boardrow" id="boardRow"></div>
+            <div class="boardrow" id="boardRow" role="group" aria-label="フロップのカード"></div>
             <div class="potline" id="potLine"></div>
           </div>
         </div>
         <div id="seatLayer"></div>
-        <div id="chipLayer"></div>
       </div>
-      <div class="herocards" id="heroCards"></div>
-      <div class="hero-hand-label" id="heroLabel"></div>
+      <div class="hero-strip">
+        <div class="hero-hand-label" id="heroLabel"></div>
+        <div class="herocards" id="heroCards" role="group" aria-label="あなたのホールカード"></div>
+      </div>
       <div class="action-history" id="actionHistory" aria-label="このストリートのアクション履歴"></div>
     </div>
 
-    <p class="qtext" id="qText">あなたのアクションは？</p>
+    <p class="qtext" id="qText" tabindex="-1">あなたのアクションは？</p>
+    <div class="actions" id="actionRow"></div>
+    <p class="raisehint" id="raiseHint" aria-live="polite" style="display:none"></p>
+    <div class="sizeopts" id="sizeRow" style="display:none"></div>
+    <button type="button" id="cancelRaise" hidden>アクションに戻る</button>
+    <details class="spot-details" id="spotDetails">
+      <summary>局面の詳細・出題条件</summary>
+      <div class="sitmeta" id="sitMeta"></div>
+      <p class="note" id="sizeNote"></p>
+    </details>
+    <details class="rfi-deal" id="rfiDealControls">
+      <summary>RFIの配り方 <span id="rfiDealLabel">通常の配札</span> <span class="num" id="rfiCycleProgress" aria-live="polite" hidden></span></summary>
+      <label for="rfiDealMode">出題方式</label>
+      <select id="rfiDealMode" aria-describedby="dealHelp">
+        <option value="random">通常の配札</option>
+        <option value="cycle">全ハンドを一巡</option>
+      </select>
+      <div id="dealHelp" class="small">
+        <p>RFIは、自分より前が全員フォールドしたときに最初のレイズをするか判断する練習です。</p>
+        <p><b>通常の配札</b>は毎回52枚から2枚を配り、実戦と同じ確率で手札が出ます。</p>
+        <p><b>全ハンドを一巡</b>は各席の169種類を重複なく出します。6-maxは845問、9-maxは1,352問で一巡します。進み具合は再読み込みでリセットされます。</p>
+      </div>
+    </details>
     <div id="questionHints">
       <section class="math-hints" id="mathHints" aria-label="計算ヒント">
         <details>
@@ -406,17 +442,16 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <dl class="hint-values" aria-live="polite">
           <div id="oddsHint" hidden><dt>ポットオッズ</dt><dd class="num" id="oddsValue"></dd><dd class="small" id="oddsCalc"></dd></div>
           <div id="equityHint" hidden><dt>EQT（エクイティ）</dt><dd class="num" id="equityValue"></dd><dd class="small" id="equityCalc"></dd></div>
-          <div id="evHint" hidden><dt>コールEV</dt><dd class="num" id="evValue"></dd><dd class="small">フォールドを $0 とした期待損益。EQT × コール後のポット − コール額。</dd></div>
+          <div id="evHint" hidden><dt>コールEV</dt><dd class="num" id="evValue"></dd><dd class="small">フォールドを0BBとした期待損益。EQT × コール後のポット − コール額。</dd></div>
         </dl>
         <p class="num small" id="compareActionEv" aria-live="polite" hidden></p>
       </section>
     </div>
-    <div class="actions" id="actionRow"></div>
-    <p class="raisehint" id="raiseHint" aria-live="polite" style="display:none"></p>
-    <div class="sizeopts" id="sizeRow" style="display:none"></div>
-
     <div class="feedback" id="feedback" aria-live="polite">
-      <div class="verdict" id="verdict"></div>
+      <div class="feedback-head" id="feedbackHead" tabindex="-1">
+        <div class="verdict" id="verdict"></div>
+        <button class="nextbtn" id="nextBtn">次のハンド →</button>
+      </div>
       <div id="freqList"></div>
       <p id="explain" style="margin-top:10px"></p>
       <p class="small" id="explainSub"></p>
@@ -436,12 +471,10 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
           <span><i style="background:transparent;outline:2.5px solid #c9922e;outline-offset:-2.5px"></i>あなたのハンド</span>
         </div>
       </div>
-      <button class="nextbtn" id="nextBtn">次のハンド →</button>
     </div>
     </div>
     <section id="comparisonPanel" aria-label="比較ドリル" hidden>
-      <div class="setrow">
-        <span class="lab">比較するテーマ</span>
+      <div role="group" aria-label="比較するテーマ">
         <div class="seg" id="compareThemes">
           <button data-theme="position" aria-pressed="true">BTN 対 BB</button>
           <button data-theme="stack" aria-pressed="false">スタック・ポット</button>
@@ -449,16 +482,8 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
       </div>
       <p class="note" id="compareStatus" role="status" hidden></p>
       <div id="compareContent">
-        <div class="compare-card">
+        <div class="compare-card compare-case">
           <h2 id="compareTitle" tabindex="-1"></h2>
-          <label class="compare-setting" id="compareNodeControl">行動場面
-            <select id="compareNode">
-              <option value="bbOpen">BBが先に行動</option>
-              <option value="btnAfterCheck">BBのチェック後にBTNが行動</option>
-              <option value="btnVsJam">BTNがBBのオールインに対応</option>
-              <option value="bbVsJam">チェックしたBBがオールインに対応</option>
-            </select>
-          </label>
           <p class="small" id="compareSelectionNote" aria-live="polite" hidden></p>
           <p class="small" id="compareMeta"></p>
           <div class="compare-deal" id="compareDeal">
@@ -467,27 +492,40 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
           </div>
           <p class="compare-context" id="compareHistory"></p>
           <p id="compareSituation"></p>
-          <details id="compareRanges">
-            <summary>両者のレンジとモデルの前提</summary>
-            <p class="compare-ranges" id="compareRangesText"></p>
-          </details>
+          <p class="qtext" id="compareQuestion"></p>
+          <div class="actions" id="compareActions"></div>
+          <div class="compare-outcome" id="compareOutcome" hidden>
+            <div class="verdict" id="compareVerdict" aria-live="polite" tabindex="-1"></div>
+            <div id="compareAfterNav"></div>
+          </div>
         </div>
-        <p class="qtext" id="compareQuestion"></p>
-        <div id="compareQuestionHints"></div>
-        <div class="actions" id="compareActions"></div>
+        <div id="compareQuestionHints" tabindex="-1"></div>
         <div class="compare-card" id="compareFeedback" aria-live="polite" tabindex="-1" hidden>
-          <div class="verdict" id="compareVerdict"></div>
           <p id="compareReason"></p>
           <p class="small" id="comparePolicy"></p>
-          <div id="compareFeedbackHints"></div>
         </div>
         <div class="compare-nav" aria-label="比較する局面を選ぶ">
           <button id="compareOtherSeat"></button>
           <button id="compareSameSeatDepth"></button>
           <button id="comparePair" hidden>条件を変えて比較</button>
-          <button id="compareRepeat">この問題をもう一度</button>
-          <button id="compareNext" class="primary">次の問題へ</button>
         </div>
+        <div id="compareBeforeNav">
+          <div class="compare-nav" id="compareAdvance">
+            <button id="compareRepeat" aria-label="この問題をもう一度">もう一度</button>
+            <button id="compareNext" class="primary">次の問題</button>
+          </div>
+        </div>
+        <label class="compare-setting" id="compareNodeControl">行動場面を選ぶ
+          <select id="compareNode"></select>
+        </label>
+        <details class="compare-detail" id="compareRanges">
+          <summary>両者のレンジとモデルの前提</summary>
+          <p class="compare-ranges" id="compareRangesText"></p>
+        </details>
+        <details class="compare-detail" id="compareStackDetails" hidden>
+          <summary>この計算の前提</summary>
+          <p id="compareStackPremise"></p>
+        </details>
       </div>
     </section>
   </section>
@@ -597,6 +635,12 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
   <!-- ============ STATS ============ -->
   <section class="view" id="view-stats">
     <h2>成績（このセッション）</h2>
+    <div class="scorebar" aria-label="現在の成績">
+      <div class="score"><b class="num" id="sbTotal">0</b><span>回答数</span></div>
+      <div class="score"><b class="num" id="sbAcc">—</b><span>正答率</span></div>
+      <div class="score"><b class="num" id="sbStreak">0</b><span>連続正解</span></div>
+      <div class="score"><b class="num" id="sbBest">0</b><span>最多連続正解</span></div>
+    </div>
     <p class="small">成績はこの端末のこのセッション内だけに保持されます（サーバー送信なし）。</p>
     <div id="posStats"></div>
     <h3 style="margin-top:18px">間違えたRFIハンド</h3>
@@ -703,7 +747,7 @@ var FORMATS={
   "9max":{label:"9-max",positions:["UTG","UTG+1","MP","MP+1","HJ","CO","BTN","SB","BB"]}
 };
 
-var state={format:"6max",mode:"rfi",rfiDealMode:"random",stakes:"13",openSize:2.5,
+var state={format:"6max",mode:"rfi",rfiDealMode:"random",openSize:2.5,
   rangePos:"CO",review:false};
 var custom={}; /* key format|pos|hand -> freq */
 var stats={total:0,correct:0,streak:0,best:0,byPos:{},misses:[]};
@@ -726,22 +770,22 @@ var FLOP_SPOTS=[
  {board:["A♠","7♦","2♣"],hero:["K♠","K♦"],street:"フロップ",stackBB:95,potBB:6,
   streetActions:[{pos:"BB",action:"check"}],
   type:"size",acceptedSizes:[25,33],
-  q:"あなたはプリフロップレイザーです。ドライなAハイで広いレンジからCBを打ち、投資をポットの3分の1以内に抑える方針です。条件に合うサイズは？",
+  q:"ドライなAハイで小さくCBを打ちます。ポットの3分の1以内に収まるサイズは？",
   explain:"この方針なら25%と33%のどちらも使えます。A♠7♦2♣でKKはAのワンペアに負けているため、大きなポットを作らずに相手の弱いハンドにプレッシャーをかけます。"},
  {board:["9♠","8♠","6♦"],hero:["A♠","5♠"],street:"フロップ",stackBB:88,potBB:7,
   streetActions:[{pos:"BB",action:"check"}],
   type:"size",acceptedSizes:[66,80],
-  q:"ナッツフラッシュドローとガットショットでセミブラフします。ポットの半分を超え、ポット未満に収める方針に合うサイズは？",
+  q:"強いドローでセミブラフします。半ポットを超え、ポット未満に収まるサイズは？",
   explain:"66%と80%のどちらもこの条件を満たします。相手にフォールドを促しつつ、コールされてもスペードや7で強い役を作れるハンドです。"},
  {board:["Q♥","Q♦","5♣"],hero:["A♣","K♣"],street:"フロップ",stackBB:100,potBB:9,
   streetActions:[{pos:"BB",action:"check"},{pos:"CO",action:"check"}],
   type:"size",acceptedSizes:[25,33],
-  q:"BBとCOがチェックしました。このペアボードで小さくベットする方針とします。ポットの3分の1以内に収まるサイズは？",
+  q:"このペアボードで小さくベットします。ポットの3分の1以内に収まるサイズは？",
   explain:"25%と33%はいずれも、この場面で指定した小さいベットです。実戦でベット自体を選ぶかは、Qを持ちうる相手が2人いることも考慮して決めます。"},
  {board:["K♠","Q♠","J♦"],hero:["A♦","T♦"],street:"フロップ",stackBB:70,potBB:20,
   streetActions:[{pos:"BB",action:"check"}],
   type:"size",acceptedSizes:[120],
-  q:"ナッツストレートで、強いハンドとブラフに絞ったオーバーベットを使う方針です。現在のポットを超えるサイズは？",
+  q:"ナッツストレートでオーバーベットします。現在のポットを超えるサイズは？",
   explain:"この選択肢では120%がオーバーベットです。ATはフロップ時点のナッツで、この方針ではバリューベットに使えます。実戦で得られる額は相手がどの手でコールするかに左右されます。"},
  {board:["J♠","T♠","4♣"],hero:["K♠","Q♦"],street:"フロップ",stackBB:92,potBB:9,
   streetActions:[{pos:"BB",action:"bet",amountBB:6}],
@@ -763,10 +807,10 @@ var FLOP_SPOTS=[
 
 var FLOP_BET_SIZES=[25,33,66,80,120];
 var SIZE_TARGETS={
-  pot:{label:"ターン開始時のポット",unit:"BB"},
-  price:{label:"最後の相手のコールに必要なエクイティ",unit:"%"},
-  stack:{label:"ベット後に手元に残るスタック",unit:"BB"},
-  spr:{label:"ターン開始時のSPR（残り有効スタック÷ポット）",unit:""},
+  pot:{label:"ターンのポット",unit:"BB"},
+  price:{label:"最後の相手の必要EQT",unit:"%"},
+  stack:{label:"ベット後の残りスタック",unit:"BB"},
+  spr:{label:"ターン開始時のSPR",unit:""},
   bet:{label:"ベット額",unit:"BB"}
 };
 
@@ -788,12 +832,12 @@ function sizingPrompt(spot){
   var premise=goal.context||"";
   if(goal.kind==="price"){
     var earlier=seats.slice(0,-1);
-    premise=(earlier.length?earlier.join("・")+"が先にコールし、":"あなたのベットを受けて、")+
-      seats[seats.length-1]+"が判断します。コール後は全員がリバーまでチェックし、レーキはゼロとします。";
+    premise=(earlier.length?earlier.join("・")+"がコールし、次は":"相手は")+
+      seats[seats.length-1]+"。コール後は追加ベット・レーキなし。";
   }else if(goal.kind==="pot"||goal.kind==="spr"){
-    premise=seats.join("と")+"がコールし、レーキはゼロとします。";
+    premise=seats.join("・")+"がコール（レーキなし）。";
   }
-  return premise+target.label+"が"+goal.min+target.unit+"以上、"+goal.max+target.unit+"以下になるベットサイズは？";
+  return premise+target.label+"を"+goal.min+"〜"+goal.max+target.unit+"にするベットサイズは？";
 }
 function sizingExplanation(spot,size){
   var v=sizingValues(spot,size), bet=Number(v.bet.toFixed(2)), pot=Number(v.pot.toFixed(2));
@@ -842,13 +886,10 @@ function sizingExplanation(spot,size){
 
 /* ================= Helpers ================= */
 function $(id){return document.getElementById(id);}
-function stakesSB(){ return state.stakes==="13"?1:2; }
-function stakesBB(){ return state.stakes==="13"?3:5; }
-function stakesLabel(){ return state.stakes==="13"?"$1/$3":"$2/$5"; }
-function blindPot(){ return stakesSB()+stakesBB(); }
-function postedBlind(pos){ return pos==="SB"?stakesSB():pos==="BB"?stakesBB():0; }
+function postedBlind(pos){ return pos==="SB"?0.5:pos==="BB"?1:0; }
+function blindPot(){ return postedBlind("SB")+postedBlind("BB"); }
 function openSizeFor(pos){ return pos==="SB"?3:state.openSize; }
-function openSizeLabel(pos){ var bb=openSizeFor(pos); return bb+"BB（$"+(bb*stakesBB())+"）"; }
+function openSizeLabel(pos){ return openSizeFor(pos)+"BB"; }
 function raiseOnlySb(pos){ return state.format==="6max"&&pos==="SB"; }
 function cardHTML(rank,suit,cls){
   var red=suit==="♥"||suit==="♦";
@@ -921,13 +962,13 @@ function paintMathHints(slotId,metrics,equityDetail){
   $("equityHint").hidden=!showEquity;
   $("evHint").hidden=!showEv;
   $("oddsValue").textContent=showOdds ? (metrics.pot/metrics.call).toFixed(2)+" 対 1" : "";
-  $("oddsCalc").textContent=showOdds ? "必要EQT "+(metrics.required*100).toFixed(1)+"%（コール額 $"+metrics.call+" ÷ コール後のポット $"+metrics.finalPot+"）。" : "";
+  $("oddsCalc").textContent=showOdds ? "必要EQT "+(metrics.required*100).toFixed(1)+"%（コール "+metrics.call+"BB ÷ コール後のポット "+metrics.finalPot+"BB）。" : "";
   $("equityValue").textContent=showEquity ? (metrics.equity*100).toFixed(1)+"%" : "";
   $("equityCalc").textContent=showEquity ? equityDetail : "";
   var evText="";
   if(showEv){
     var sign=metrics.ev>0?"+":metrics.ev<0?"−":"";
-    evText=sign+"$"+Math.abs(metrics.ev).toFixed(2)+"（"+sign+(Math.abs(metrics.ev)/stakesBB()).toFixed(2)+" BB）";
+    evText=sign+Math.abs(metrics.ev).toFixed(2)+" BB";
   }
   $("evValue").textContent=evText;
   $("compareActionEv").hidden=true;
@@ -1107,9 +1148,7 @@ function newQuestion(){
   if(state.review&&reviewQueue.length&&mode==="rfi"){
     var item=reviewQueue.shift();
     state.format=item.format;
-    state.stakes=item.stakes;
     segSet("segFormat","data-f",item.format);
-    segSet("segStakes","data-s",item.stakes);
     cur={mode:"rfi",heroPos:item.pos,hk:item.hk,cards:item.cards&&item.cards.slice()};
     if(cur.cards&&handKeyFromCards(cur.cards[0],cur.cards[1])!==cur.hk) cur.cards=null;
   }else{
@@ -1138,13 +1177,13 @@ function flopStillIn(spot){
 function flopCurrentPot(spot){
   var totalBB=spot.potBB;
   streetActions(spot).forEach(function(a){ totalBB+=a.amountBB||0; });
-  return totalBB*stakesBB();
+  return totalBB;
 }
 function flopCallAmount(spot){
   /* In these templates the hero faces one opening bet and has yet to act.
      A caller adds to the pot at the same price. */
   var bet=streetActions(spot).find(function(a){return a.action==="bet";});
-  return bet?bet.amountBB*stakesBB():0;
+  return bet?bet.amountBB:0;
 }
 function flopRemaining(spot){ return flopStillIn(spot).length+1; } /* + hero */
 var ACTION_HISTORY_JP={bet:"ベット",call:"コール",raise:"レイズ",fold:"フォールド",check:"チェック"};
@@ -1168,11 +1207,14 @@ function genStacks(){
   return st;
 }
 function seatCoords(){
-  /* hero is always at the bottom, the rest follow in action order clockwise */
-  var pos=FORMATS[state.format].positions, hi=pos.indexOf(cur.heroPos), N=pos.length, map={};
-  for(var k=0;k<N;k++){
-    var p=pos[(hi+k)%N], ang=(90+k*360/N)*Math.PI/180;
-    map[p]={x:50+37*Math.cos(ang), y:50+31*Math.sin(ang)};
+  /* Start at hero and follow the rail clockwise. The straight sides leave
+     room for a position, stack and wager at adjacent occupied seats. */
+  var pos=FORMATS[state.format].positions, hi=pos.indexOf(cur.heroPos), map={};
+  var ring=pos.length===9
+    ? [[50,88],[28,86],[10,58],[12,30],[36,14],[64,14],[88,30],[90,58],[72,86]]
+    : [[50,87],[15,70],[15,30],[50,13],[85,30],[85,70]];
+  for(var k=0;k<pos.length;k++){
+    map[pos[(hi+k)%pos.length]]={x:ring[k][0],y:ring[k][1]};
   }
   return map;
 }
@@ -1187,8 +1229,8 @@ function seatState(p){
     streetActions(cur.spot).forEach(function(a){ if(a.pos===p) act=a; });
     if(act){
       if(act.action==="fold") return {cls:"folded",status:"フォールド"};
-      if(act.action==="bet") return {cls:"villain",status:"ベット $"+(act.amountBB*stakesBB())};
-      if(act.action==="call") return {cls:"villain caller",status:"コール $"+(act.amountBB*stakesBB())};
+      if(act.action==="bet") return {cls:"villain",status:"ベット "+act.amountBB+"BB"};
+      if(act.action==="call") return {cls:"villain caller",status:"コール "+act.amountBB+"BB"};
       if(act.action==="check") return {cls:"inhand",status:"チェック"};
     }
     return {cls:"folded",status:"フォールド"};
@@ -1201,32 +1243,14 @@ function renderSeats(){
   $("ovalWrap").classList.toggle("nine",pos.length===9);
   pos.forEach(function(p){
     var c=coords[p], st=seatState(p), stack=(cur.stacks&&cur.stacks[p])||100;
-    var dollars=stack*stakesBB()-(cur.mode==="rfi"?postedBlind(p):0);
-    var behindBB=Number((dollars/stakesBB()).toFixed(2));
+    var behindBB=stack-(cur.mode==="rfi"?postedBlind(p):0);
     html+='<div class="pseat '+st.cls+'" style="left:'+c.x.toFixed(1)+'%;top:'+c.y.toFixed(1)+'%">'+
-      '<div class="avatar">'+(p===cur.heroPos?"★":'<span class="backs"><i></i><i></i></span>')+'</div>'+
-      '<div class="pinfo"><span class="ppos">'+p+(p===cur.heroPos?"（あなた）":"")+'</span>'+
-      '<span class="pstack">'+behindBB+'BB ・ $'+dollars+'</span></div>'+
+      '<div class="pinfo"><span class="ppos">'+p+(p===cur.heroPos?'<span class="seat-owner">（あなた）</span>':"")+'</span>'+
+      '<span class="pstack">'+behindBB+'BB</span></div>'+
+      (p==="BTN"?'<span class="dealerbtn" title="ディーラーボタン" aria-label="ディーラーボタン">D</span>':"")+
       (st.status?'<span class="pstatus">'+st.status+'</span>':"")+'</div>';
   });
   $("seatLayer").innerHTML=html;
-  /* dealer button + bet chips, placed on the felt just inside the seat */
-  var chips="";
-  if(coords["BTN"]){
-    var b=coords["BTN"];
-    chips+='<div class="dealerbtn" title="ディーラーボタン" style="left:'+(b.x+(50-b.x)*0.34).toFixed(1)+'%;top:'+(b.y+(50-b.y)*0.34).toFixed(1)+'%">D</div>';
-  }
-  if(cur.mode==="flop"&&cur.spot){
-    /* one chip per player who put money in on this street (bettor AND
-       any caller/raiser), placed well inside the felt toward the centre
-       so it cannot sit on a neighbouring seat's label */
-    streetActions(cur.spot).forEach(function(a){
-      if(!a.amountBB||!coords[a.pos]) return;
-      var w=coords[a.pos];
-      chips+='<div class="betchip" style="left:'+(w.x+(50-w.x)*0.44).toFixed(1)+'%;top:'+(w.y+(50-w.y)*0.44).toFixed(1)+'%">$'+(a.amountBB*stakesBB())+'</div>';
-    });
-  }
-  $("chipLayer").innerHTML=chips;
 }
 /* One-line chronological history of this street, directly under the
    table: every action before the hero is determined, in order. */
@@ -1234,30 +1258,36 @@ function renderActionHistory(){
   var el=$("actionHistory"); if(!el) return;
   var parts=[];
   if(cur.mode==="flop"&&cur.spot){
-    parts.push("開始ポット $"+(cur.spot.potBB*stakesBB()));
+    parts.push("開始 "+cur.spot.potBB+"BB");
+    var folds=[];
     streetActions(cur.spot).forEach(function(a){
-      parts.push(a.pos+" "+ACTION_HISTORY_JP[a.action]+(a.amountBB?" $"+(a.amountBB*stakesBB()):""));
+      if(a.action==="fold"){ folds.push(a.pos); return; }
+      if(folds.length){ parts.push(folds.join("・")+" フォールド"); folds=[]; }
+      parts.push(a.pos+" "+ACTION_HISTORY_JP[a.action]+(a.amountBB?" "+a.amountBB+"BB":""));
     });
+    if(folds.length) parts.push(folds.join("・")+" フォールド");
   }else{
     var pos=FORMATS[state.format].positions, hi=pos.indexOf(cur.heroPos);
-    for(var i=0;i<hi;i++) parts.push(pos[i]+" フォールド");
+    if(hi===1) parts.push(pos[0]+" フォールド");
+    if(hi>1) parts.push(pos[0]+"〜"+pos[hi-1]+"の"+hi+"人がフォールド");
   }
-  el.innerHTML='<span class="ah-lab">アクション履歴</span>'+
+  el.innerHTML='<span class="ah-lab">履歴</span>'+
     (parts.length?parts.join(" → ")+" → ":"最初のアクション → ")+
-    '<span class="ah-hero">あなたの番</span>';
+    '<span class="ah-hero">'+cur.heroPos+'へ</span>';
 }
 function renderQuestion(){
   var meta=[], spot=cur.spot;
+  $("flopBankWarning").hidden=cur.mode!=="flop"||hasFlopMatchups;
   $("rfiDealControls").hidden=cur.mode!=="rfi";
   $("rfiDealMode").value=state.rfiDealMode;
+  $("rfiDealLabel").textContent=state.rfiDealMode==="cycle"?"全ハンドを一巡":"通常の配札";
   var progress=$("rfiCycleProgress");
   progress.hidden=!cur.cycleStep;
-  progress.textContent=cur.cycleStep?"各席169種類・"+cur.cycleStep+" / "+cur.cycleTotal+" 問目（再読み込みでリセット）":"";
+  progress.textContent=cur.cycleStep?cur.cycleStep+" / "+cur.cycleTotal+"問":"";
   if(cur.mode==="flop"&&spot){
     var note=spot.type==="size"
-      ?"指定した条件に合うサイズを選びます。33%はポットの0.33倍、66%は0.66倍として計算し、チップ単位には丸めません。"
+      ?"指定範囲の両端を含めて採点します。33%はポットの0.33倍、66%は0.66倍として計算し、チップ単位には丸めません。"
       :"ベットを受けた場面でコールとフォールドを比べます。同じ対戦でも、ベット額が変わると答えが変わることがあります。";
-    if(!hasFlopMatchups) note+=" 追加の問題を読み込めませんでした。再読み込みすると再取得できます。";
     $("sizeNote").textContent=note;
     var cp=flopCurrentPot(spot), callAmt=flopCallAmount(spot), rem=flopRemaining(spot);
     var spr=(spot.stackBB/spot.potBB).toFixed(1);
@@ -1265,30 +1295,29 @@ function renderQuestion(){
     meta.push("あなた："+cur.heroPos);
     meta.push("残り："+(rem===2?"ヘッズアップ":rem+"人（マルチウェイ）"));
     meta.push("有効スタック："+spot.stackBB+"BB");
-    meta.push("ポット：$"+cp+(callAmt?" ／ コール額：$"+callAmt:"（"+spot.potBB+"BB）"));
+    meta.push("ポット："+cp+"BB"+(callAmt?" ／ コール額："+callAmt+"BB":""));
     meta.push("フロップ開始時SPR："+spr);
-    meta.push(stakesLabel()+" キャッシュ");
   }else{
     $("sizeNote").textContent=premiseNoteText();
     meta.push("プリフロップ");
     meta.push(cur.heroPos==="UTG"?"最初のアクション":"前の席は全員フォールド");
     meta.push("あなた："+cur.heroPos);
     meta.push("練習のオープン額："+openSizeLabel(cur.heroPos));
+    meta.push("ブラインド：SB 0.5BB・BB 1BB");
     meta.push("開始時の有効スタック：100BB");
-    meta.push(stakesLabel()+" キャッシュ");
   }
   $("sitMeta").innerHTML=meta.map(function(m,i){
     return '<span class="pill'+(m.indexOf("あなた")===0?" hero":"")+'">'+m+'</span>';
   }).join("");
   renderSeats();
   if(cur.mode==="flop"&&spot){
-    $("boardLabel").textContent="ボード";
-    $("boardRow").innerHTML=spot.board.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
-    $("potLine").innerHTML="ポット $"+flopCurrentPot(spot)+(flopCallAmount(spot)?'　<span class="small">コール $'+flopCallAmount(spot)+"</span>":"");
-  }else{
     $("boardLabel").textContent="";
-    $("boardRow").innerHTML='<div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div><div class="pcard empty"></div>';
-    $("potLine").textContent="ポット $"+blindPot()+"（SB $"+stakesSB()+" ＋ BB $"+stakesBB()+"）";
+    $("boardRow").innerHTML=spot.board.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
+    $("potLine").innerHTML="ポット "+cp+"BB"+(callAmt?'　<span class="small">コール '+callAmt+"BB</span>":"");
+  }else{
+    $("boardLabel").textContent="プリフロップ";
+    $("boardRow").innerHTML="";
+    $("potLine").textContent="ポット "+blindPot()+"BB";
   }
   var cards=cur.cards;
   if(!cards){ /* review item without stored cards: synthesize display from hk */
@@ -1296,13 +1325,14 @@ function renderQuestion(){
     cur.cards=cards;
   }
   $("heroCards").innerHTML=cards.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
-  $("heroLabel").innerHTML=cur.hk+' <span class="small">'+(cur.hk.length===2?"ポケットペア":cur.hk[2]==="s"?"スーテッド":"オフスート")+"</span>";
+  $("heroLabel").innerHTML='あなた <b>'+cur.heroPos+'</b><span class="hand-class">'+cur.hk+'</span>';
   renderActionHistory();
   $("rangeToggle").hidden=cur.mode!=="rfi";
   renderMathHints();
   /* actions */
   var ar=$("actionRow"), sr=$("sizeRow");
   ar.style.display=""; sr.style.display="none"; ar.innerHTML=""; sr.innerHTML="";
+  $("cancelRaise").hidden=true;
   $("raiseHint").style.display="none";
   if(cur.mode==="flop"&&spot&&spot.type==="size"){
     $("qText").textContent=spot.q;
@@ -1316,14 +1346,20 @@ function renderQuestion(){
     });
   }else if(cur.mode==="flop"&&spot){
     var opponents=spot.showdown&&spot.showdown.opponents||{};
-    var hands=Object.keys(opponents).map(function(p){return p+" は "+opponents[p].join("");});
-    var matchup=hands.length?hands.join("、")+" とします。":"相手の手は未指定です（採点対象外）。";
-    $("qText").textContent=matchup+"コール後は全員がリバーまでチェックし、レーキはありません。コールとフォールドのどちらを選びますか？";
+    var hands=Object.entries(opponents).map(function(entry){
+      var cards=entry[1].map(function(card){
+        return '<span class="hole-card'+(/[♥♦]/.test(card)?" red":"")+'">'+card+'</span>';
+      }).join(" ");
+      return '<span><b>'+entry[0]+'</b>'+cards+'</span>';
+    });
+    var matchup=hands.length?hands.join(" "):"相手の手は未指定（採点対象外）";
+    $("qText").innerHTML='<span class="known-hands">'+matchup+'</span>'+
+      '<span class="call-task">コール後は追加ベット・レーキなし。コールしますか？</span>';
     ar.className="actions four";
     ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
-      '<button class="a-call" data-a="call">コール<span class="sub">$'+flopCallAmount(spot)+'</span></button>'+
-      '<button class="a-raise" data-a="raise">レイズ額を見る<span class="sub">採点対象外</span></button>'+
-      '<button class="a-allin" data-a="allin">オールイン額を見る<span class="sub">採点対象外</span></button>';
+      '<button class="a-call" data-a="call">コール<span class="sub">'+callAmt+'BB</span></button>'+
+      '<button class="a-raise" data-a="raise">レイズ<span class="sub">額の確認のみ</span></button>'+
+      '<button class="a-allin" data-a="allin">オールイン<span class="sub">額の確認のみ</span></button>';
     bindActions();
   }else{
     var raiseButton='<button class="a-raise" data-a="raise">レイズ<span class="sub">額を選ぶ</span></button>';
@@ -1332,10 +1368,10 @@ function renderQuestion(){
       ar.className="actions";
       ar.innerHTML='<button class="a-fold" data-a="nonraise">レイズしない<span class="sub">リンプまたはフォールド</span></button>'+raiseButton;
     }else{
-      $("qText").textContent=cur.heroPos==="UTG"?"あなたが最初にアクションします。":"前の席は全員フォールド。あなたのアクションは？";
+      $("qText").textContent=cur.heroPos+"からどうアクションしますか？";
       ar.className="actions four";
       ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
-        '<button class="a-call" data-a="call">リンプ<span class="sub">追加 $'+(stakesBB()-postedBlind(cur.heroPos))+'</span></button>'+
+        '<button class="a-call" data-a="call">リンプ<span class="sub">追加 '+(postedBlind("BB")-postedBlind(cur.heroPos))+'BB</span></button>'+
         raiseButton+'<button class="a-allin" data-a="allin">オールイン<span class="sub">合計100BB</span></button>';
     }
     bindActions();
@@ -1361,24 +1397,27 @@ function bindActions(){
 function raiseOptions(){
   if(cur.mode==="rfi"){
     return {rec:openSizeFor(cur.heroPos),unit:"BB",opts:[2.5,3,4,6].map(function(v){
-      return {v:v,label:v+"BB",sub:"$"+(v*stakesBB())}; })};
+      return {v:v,label:v+"BB"}; })};
   }
   var call=flopCallAmount(cur.spot);
   var potRaise=call+(flopCurrentPot(cur.spot)+call);
-  var stack=cur.stacks[cur.heroPos]*stakesBB();
+  var stack=cur.stacks[cur.heroPos];
   var sizes=[2*call,3*call,4*call,potRaise];
   var opts=[];
   sizes.forEach(function(v,i){
     if(call===0||v>stack||sizes.indexOf(v)!==i) return;
     var label=v===potRaise?"ポットサイズ":v===2*call?"ミニマム":(v/call)+"倍";
-    opts.push({v:v,label:"$"+v,sub:label});
+    opts.push({v:v,label:v+"BB",sub:label});
   });
-  return {unit:"$",opts:opts};
+  return {unit:"BB",opts:opts};
 }
 function startRaise(){
   if(answered) return;
   var ro=raiseOptions();
-  if(cur.mode==="rfi") $("actionRow").querySelectorAll("button").forEach(function(b){ b.disabled=true; });
+  if(cur.mode==="rfi"){
+    $("actionRow").style.display="none";
+    $("cancelRaise").hidden=false;
+  }
   var hint=$("raiseHint");
   hint.textContent=cur.mode==="rfi"?"レイズ後の総額を選んでください":"レイズ後の総額を選んで確認できます（採点対象外）。";
   hint.style.display="";
@@ -1386,12 +1425,21 @@ function startRaise(){
   sr.style.gridTemplateColumns="repeat("+ro.opts.length+",1fr)";
   ro.opts.forEach(function(o){
     var b=document.createElement("button");
-    b.innerHTML=o.label+'<span class="sub">'+o.sub+'</span>';
+    b.innerHTML=o.label+(o.sub?'<span class="sub">'+o.sub+'</span>':"");
     b.onclick=function(){ answer("raise",o.v); };
     sr.appendChild(b);
   });
+  sr.querySelector("button")?.focus?.({preventScroll:true});
   sr.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
+$("cancelRaise").onclick=function(){
+  if(answered||cur.mode!=="rfi") return;
+  $("raiseHint").style.display="none";
+  $("sizeRow").style.display="none";
+  $("cancelRaise").hidden=true;
+  $("actionRow").style.display="";
+  $("actionRow").querySelector('[data-a="raise"]')?.focus?.();
+};
 function freqsForCurrent(){
   var f=getFreq(cur.hk,cur.heroPos);
   if(raiseOnlySb(cur.heroPos)) return {raise:f,nonraise:1-f};
@@ -1431,6 +1479,12 @@ function renderInlineRange(){
   var edited2=custom.hasOwnProperty(state.format+"|"+pos+"|"+cur.hk);
   $("inlineRangeNote").innerHTML="<strong>"+pos+" のオープンレンジ</strong>（"+state.format+"／出典："+srcLabel()+"）。金枠があなたのハンド <strong>"+cur.hk+"</strong>："+mine+"。このポジションのオープン率は "+openPct(pos).toFixed(1)+"%（コンボ換算）です。"+(edited2?"※このハンドはセル編集で出典値から変更されています。":"")+"セルの編集は「レンジ表」タブでできます。";
 }
+function revealFeedback(){
+  $("feedback").className="feedback show";
+  const head=$("feedbackHead");
+  head.focus?.({preventScroll:true});
+  head.scrollIntoView({block:"nearest"});
+}
 function showFeedback(picked,freqs,verdictObj,explain,sub){
   var order=["raise","nonraise","call","allin","fold"].filter(function(k){return freqs.hasOwnProperty(k);});
   $("freqList").innerHTML=order.map(function(k){
@@ -1445,8 +1499,7 @@ function showFeedback(picked,freqs,verdictObj,explain,sub){
   $("explainSub").textContent=sub||"";
   renderInlineRange();
   renderMathHints();
-  $("feedback").className="feedback show";
-  $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
+  revealFeedback();
 }
 function recordResult(ok,posKey){
   stats.total++;
@@ -1489,8 +1542,8 @@ function buildRfiExplain(picked,sizeVal){
   }
   if(picked==="raise"||((pos==="CO"||pos==="BTN"||pos==="SB")&&f>0)){
     var sz=sizeVal==null?openSizeFor(pos):sizeVal, pot=blindPot();
-    var risk=sz*stakesBB()-postedBlind(pos), be=(100*risk/(risk+pot)).toFixed(1);
-    parts.push("合計"+sz+"BBにレイズする追加額は $"+risk+"、現在のポットは $"+pot+" です。全員が降りればポットを取り、続行されれば追加額をすべて失うと仮定すると、フォールドと損益が並ぶ全員フォールド率は "+risk+"÷("+pot+"+"+risk+")＝"+be+"% です。");
+    var risk=sz-postedBlind(pos), be=(100*risk/(risk+pot)).toFixed(1);
+    parts.push("合計"+sz+"BBへの追加投資は"+risk+"BB、現在のポットは"+pot+"BBです。誰かが続行すると追加額をすべて失う仮定では、スティールの損益分岐は全員フォールド率 "+risk+"÷("+pot+"+"+risk+")＝"+be+"% です。");
   }
   if(picked==="call") parts.push(pos==="SB"?"9-maxのSBもレイズ／フォールドで採点します。リンプの頻度は0%です。":"採用チャートにリンプは含まれていません。開けるハンドはレイズ、開けないハンドはフォールドです。");
   if(picked==="allin") parts.push("100BBのRFIでオールインするハンドは、採用チャートに存在しません。");
@@ -1505,13 +1558,14 @@ function answer(a,sizeVal){
   if(answered) return;
   if(cur.mode==="flop"&&(a==="raise"||a==="allin")){
     if(a==="raise"&&sizeVal==null){ startRaise(); return; }
-    var amount=a==="allin"?cur.stacks[cur.heroPos]*stakesBB():sizeVal;
-    $("raiseHint").textContent=(a==="allin"?"オールイン":"レイズ")+"の総額は $"+amount+"（"+(amount/stakesBB())+"BB）です。相手の応答は設定していません。採点するにはコールかフォールドを選んでください。";
+    var amount=a==="allin"?cur.stacks[cur.heroPos]:sizeVal;
+    $("raiseHint").textContent=(a==="allin"?"オールイン":"レイズ")+"の総額は"+amount+"BBです。採点するにはコールかフォールドを選んでください。";
     $("raiseHint").style.display="";
     $("sizeRow").style.display="none";
     return;
   }
   answered=true;
+  $("cancelRaise").hidden=true;
   var btns=$("actionRow").querySelectorAll("button");
   btns.forEach(function(b){b.disabled=true;});
   var sbtns=$("sizeRow").querySelectorAll("button");
@@ -1523,7 +1577,7 @@ function answer(a,sizeVal){
   var sub="出典："+srcLabel()+" "+cur.heroPos+" RFI（100BB）"+(edited?" ※このハンドはセル編集で出典値から変更されています":"");
   if(!j.ok){
     stats.misses.unshift({hk:cur.hk,pos:cur.heroPos,cards:cur.cards.slice(),mode:"rfi",
-      format:state.format,stakes:state.stakes,raiseFreq:freqs.raise});
+      format:state.format,raiseFreq:freqs.raise});
     if(stats.misses.length>30)stats.misses.pop();
   }
   recordResult(j.ok,cur.heroPos);
@@ -1549,8 +1603,7 @@ function flopAnswer(a){
   $("explain").textContent=spot.explain;
   $("explainSub").textContent=spot.sub||"";
   renderMathHints();
-  $("feedback").className="feedback show";
-  $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
+  revealFeedback();
 }
 function answerSize(z){
   if(answered) return; answered=true;
@@ -1564,8 +1617,7 @@ function answerSize(z){
   var v=$("verdict"); v.className="verdict "+j.cls; v.textContent=j.mark;
   $("explain").textContent=spot.goal?sizingExplanation(spot,z):spot.explain; $("explainSub").textContent="";
   renderMathHints();
-  $("feedback").className="feedback show";
-  $("feedback").scrollIntoView({behavior:"smooth",block:"nearest"});
+  revealFeedback();
   recordResult(j.ok,"フロップ");
 }
 
@@ -1686,20 +1738,17 @@ segWire("segFormat","data-f",function(v){
   renderRange();
 });
 segWire("segMode","data-m",function(v){ state.mode=v; state.review=false; newQuestion(); });
-segWire("segStakes","data-s",function(v){
-  state.stakes=v; state.review=false;
-  if(cur.mode==="compare"){
-    if(typeof ComparisonPractice!=="undefined") ComparisonPractice.render();
-  }else if(cur.cycleStep&&!answered) renderQuestion(); else newQuestion();
-  renderRange();
-});
 $("rfiDealMode").onchange=function(){
   if(this.value===state.rfiDealMode) return;
   state.rfiDealMode=this.value;
   state.review=false;
   newQuestion();
 };
-$("nextBtn").onclick=function(){ newQuestion(); window.scrollTo({top:0,behavior:"smooth"}); };
+$("nextBtn").onclick=function(){
+  newQuestion();
+  $("qText").focus?.({preventScroll:true});
+  window.scrollTo({top:0});
+};
 $("rangeToggle").onclick=function(){
   var box=$("inlineRange"), open=box.hasAttribute("hidden");
   if(open) box.removeAttribute("hidden"); else box.setAttribute("hidden","");

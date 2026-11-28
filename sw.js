@@ -2,7 +2,8 @@
    required file, including both comparison banks, has been downloaded. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const CACHE_NAME = PREFIX + '4:' + SCOPE;
+const RELEASE = 5;
+const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
   'stack-drills.js', 'comparison-ui.js', 'offline-ready.js',
@@ -24,8 +25,9 @@ self.addEventListener('install', event => {
 
 async function removeOldVersions() {
   for (const name of await caches.keys()) {
-    if (name === CACHE_NAME || !name.startsWith(PREFIX)) continue;
-    if (name.endsWith(':' + SCOPE)) {
+    if (!name.startsWith(PREFIX)) continue;
+    const scoped = /^(\d+):(.+)$/.exec(name.slice(PREFIX.length));
+    if (scoped && Number(scoped[1]) < RELEASE && scoped[2] === SCOPE) {
       await caches.delete(name);
     } else if (['1', '2', '3'].some(version => name === PREFIX + version)) {
       // Earlier releases used a shared name on the origin. Leave other
@@ -59,7 +61,9 @@ async function offlineReady(repair) {
 
 self.addEventListener('message', event => {
   if (event.data?.type !== 'nlh-offline-status' || !event.ports[0]) return;
-  const reply = ready => event.ports[0].postMessage({version: 4, ready});
+  // Open v4 pages understand version 4 of this message. Newer pages also
+  // check the release so an older worker cannot certify the new shell.
+  const reply = ready => event.ports[0].postMessage({version: 4, release: RELEASE, ready});
   event.waitUntil(offlineReady(event.data.repair === true).then(reply, () => reply(false)));
 });
 

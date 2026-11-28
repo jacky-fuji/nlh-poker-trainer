@@ -6,15 +6,30 @@ const test = require('node:test');
 const {loadTrainer} = require('./load-trainer.cjs');
 
 const SEED = 20261128;
-const RFI_ROUNDS = 500;
+const RFI_ROUNDS = 1000;
 const ranks = '23456789TJQKA';
 const deck = [...ranks].flatMap(rank => [...'♣♦♥♠'].map(suit => rank + suit));
 const formats = {
   '6max': ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'],
   '9max': ['UTG', 'UTG+1', 'MP', 'MP+1', 'HJ', 'CO', 'BTN', 'SB', 'BB']
 };
-const stakes = {'13': {sb: 1, bb: 3}, '25': {sb: 2, bb: 5}};
 const sizes = [25, 33, 66, 80, 120];
+
+function displayedBB(element) {
+  const text = element.innerHTML.replace(/<[^>]+>/g, ' ');
+  assert.doesNotMatch(text, /[$＄¥￥]/);
+  return Array.from(text.matchAll(/(\d+(?:\.\d+)?)\s*BB/g), match => Number(match[1]));
+}
+
+test('RFI starts from fixed 0.5/1 BB blinds without a stake selector', () => {
+  const app = loadTrainer();
+  assert.equal(app.$('segStakes'), null);
+  assert.equal(Object.hasOwn(app.state, 'stakes'), false);
+  assert.equal(app.postedBlind('SB'), 0.5);
+  assert.equal(app.postedBlind('BB'), 1);
+  assert.equal(app.postedBlind('BTN'), 0);
+  assert.equal(app.blindPot(), 1.5);
+});
 
 function handKey(a, b) {
   const [high, low] = [a, b].sort((x, y) => ranks.indexOf(y[0]) - ranks.indexOf(x[0]));
@@ -211,7 +226,7 @@ function acceptedSizes(spot, opponents) {
   });
 }
 
-function verifyFlop(app, seats, bb) {
+function verifyFlop(app, seats) {
   const {spot, cards, heroPos, stacks} = app.cur;
   const reference = flops[spot.board.join('')];
   assert.equal(spot.street, 'フロップ');
@@ -244,14 +259,13 @@ function verifyFlop(app, seats, bb) {
   for (const seat of seats.filter(seat => seat !== heroPos)) {
     assert.equal(app.seatState(seat).cls.includes('folded'), !live.includes(seat));
   }
-  const payments = ledger.map(([, , amount = 0]) => amount * bb);
-  const pot = spot.potBB * bb + payments.reduce((sum, amount) => sum + amount, 0);
+  const payments = ledger.map(([, , amount = 0]) => amount);
+  const pot = spot.potBB + payments.reduce((sum, amount) => sum + amount, 0);
   const call = Math.max(...payments);
-  const historyAmounts = Array.from(app.$('actionHistory').textContent.matchAll(/\$(\d+(?:\.\d+)?)/g), m => Number(m[1]));
-  assert.deepEqual(historyAmounts, [spot.potBB * bb, ...payments.filter(amount => amount > 0)]);
+  assert.deepEqual(displayedBB(app.$('actionHistory')), [spot.potBB, ...payments.filter(amount => amount > 0)]);
   assert.equal(app.flopCurrentPot(spot), pot);
   assert.equal(app.flopCallAmount(spot), call);
-  assert.ok(app.$('potLine').textContent.includes('$' + pot));
+  assert.deepEqual(displayedBB(app.$('potLine')), call ? [pot, call] : [pot]);
   const spr = app.$('sitMeta').textContent.match(/SPR[^0-9]*(\d+(?:\.\d+)?)/);
   assert.ok(spr, 'missing displayed SPR');
   assert.equal(Number(spr[1]), Number((spot.stackBB / spot.potBB).toFixed(1)));
@@ -266,7 +280,7 @@ function verifyFlop(app, seats, bb) {
     return {sizes: accepted};
   }
   assert.equal(spot.type, 'act');
-  assert.ok(actionButton(app, 'call').textContent.includes('$' + call), 'displayed call price');
+  assert.deepEqual(displayedBB(actionButton(app, 'call')), [call], 'displayed call price');
   assert.deepEqual(Object.keys(spot.showdown.opponents).sort(), [...live].sort());
   const {wins, ties2, ties3, runouts} = spot.showdown;
   const equity = (wins + ties2 / 2 + ties3 / 3) / runouts;
@@ -279,7 +293,7 @@ function verifyFlop(app, seats, bb) {
   assert.ok(Math.abs(metrics.required - call / finalPot) < 1e-12);
   assert.ok(Math.abs(metrics.ev - ev) < 1e-10);
   const raises = app.raiseOptions().opts;
-  const behind = stacks[heroPos] * bb;
+  const behind = stacks[heroPos];
   const potRaise = pot + 2 * call;
   assert.equal(raises.some(o => o.v === 2 * call), 2 * call <= behind, 'minimum full raise-to');
   assert.equal(raises.some(o => o.v === potRaise && o.sub === 'ポットサイズ'), potRaise <= behind,
@@ -294,9 +308,8 @@ function select(app, id, attr, value) {
   button.onclick();
 }
 
-function setTable(app, format, mode, level) {
+function setTable(app, format, mode) {
   select(app, 'segFormat', 'data-f', format);
-  select(app, 'segStakes', 'data-s', level);
   select(app, 'segMode', 'data-m', mode);
 }
 
@@ -312,27 +325,29 @@ function countVisit(counts, key) {
   return previous;
 }
 
-function submitRfi(app, seats, blinds, visit) {
+function submitRfi(app, seats, visit) {
   const {hk, heroPos, cards, stacks} = app.cur;
   const {format} = app.state;
-  const {sb, bb} = blinds;
   distinctCards(cards);
   assert.equal(hk, handKey(...cards));
   const seatIndex = seats.indexOf(heroPos);
   assert.ok(seatIndex >= 0 && seatIndex < seats.length - 1, 'BB cannot open an unopened pot');
   assert.deepEqual(Object.keys(stacks).sort(), [...seats].sort());
-  const renderedSeats = app.$('seatLayer').textContent;
+  const balances = displayedBB(app.$('seatLayer'));
+  assert.equal(balances.length, seats.length);
   for (const [i, seat] of seats.entries()) {
     assert.equal(stacks[seat], 100);
     assert.equal(app.seatState(seat).cls === 'folded', i < seatIndex);
-    const behind = 100 * bb - (seat === 'SB' ? sb : seat === 'BB' ? bb : 0);
-    const label = seat + (seat === heroPos ? '（あなた）' : '') + Number((behind / bb).toFixed(2));
-    assert.ok(renderedSeats.includes(label + 'BB ・ $' + behind), 'behind: ' + seat);
+    const behind = 100 - (seat === 'SB' ? 0.5 : seat === 'BB' ? 1 : 0);
+    assert.equal(balances[i], behind, 'chips behind ' + seat);
   }
-  assert.ok(app.$('potLine').textContent.includes('$' + (sb + bb)));
+  assert.equal(displayedBB(app.$('potLine'))[0], 1.5);
   const chart = rfiFrequencies(format, heroPos, app.srcFreq(hk, heroPos));
   const buttons = app.$('actionRow').querySelectorAll('button');
   assert.deepEqual(buttons.map(b => b.getAttribute('data-a')).sort(), Object.keys(chart).sort());
+  if (Object.hasOwn(chart, 'call')) {
+    assert.deepEqual(displayedBB(actionButton(app, 'call')), [heroPos === 'SB' ? 0.5 : 1], 'limp completion');
+  }
   const index = visit % buttons.length;
   const action = buttons[index].getAttribute('data-a');
   let submit = buttons[index];
@@ -343,12 +358,12 @@ function submitRfi(app, seats, blinds, visit) {
     const options = app.$('sizeRow').querySelectorAll('button');
     assert.deepEqual(options.map(b => parseFloat(b.textContent)), [2.5, 3, 4, 6]);
     submit = options[Math.floor(visit / buttons.length) % options.length];
-    const raiseTo = parseFloat(submit.textContent) * bb;
-    assert.ok(submit.textContent.includes('$' + raiseTo));
+    const raiseTo = parseFloat(submit.textContent);
+    assert.deepEqual(displayedBB(submit), [raiseTo]);
     submit.onclick();
-    const risk = raiseTo - (heroPos === 'SB' ? sb : 0);
-    assert.ok(app.$('explain').textContent.includes((100 * risk / (sb + bb + risk)).toFixed(1) + '%'),
-      'incremental steal break-even for ' + heroPos + ' to $' + raiseTo);
+    const risk = raiseTo - (heroPos === 'SB' ? 0.5 : 0);
+    assert.ok(app.$('explain').textContent.includes((100 * risk / (1.5 + risk)).toFixed(1) + '%'),
+      'incremental steal break-even for ' + heroPos + ' to ' + raiseTo + 'BB');
   } else {
     submit.onclick();
   }
@@ -356,8 +371,8 @@ function submitRfi(app, seats, blinds, visit) {
   return chart[action] > 0;
 }
 
-function submitFlop(app, seats, bb, visit) {
-  const expected = verifyFlop(app, seats, bb);
+function submitFlop(app, seats, visit) {
+  const expected = verifyFlop(app, seats);
   if (expected.sizes) {
     const buttons = app.$('sizeRow').querySelectorAll('button');
     const legal = legalSizes(app.cur.spot);
@@ -373,9 +388,9 @@ function submitFlop(app, seats, bb, visit) {
     for (const [i, option] of app.raiseOptions().opts.entries()) {
       actionButton(app, 'raise').onclick();
       const button = app.$('sizeRow').querySelectorAll('button')[i];
-      assert.ok(button.textContent.includes('$' + option.v));
+      assert.ok(displayedBB(button).includes(option.v));
       button.onclick();
-      assert.ok(app.$('raiseHint').textContent.includes('$' + option.v));
+      assert.ok(displayedBB(app.$('raiseHint')).includes(option.v));
       assert.equal(app.answered, false, 'exploring a raise consumed the question');
       assert.equal(app.stats.total, total);
     }
@@ -425,23 +440,17 @@ function checkFlopSchedule(sequence, counts, t) {
     'combinations, 444 sizing decisions across 20 boards; every graded option submitted');
 }
 
-test('table, stake and mode switches preserve flop coverage within the session', () => {
+test('table and mode switches preserve flop coverage within the session', () => {
   const app = loadTrainer();
   select(app, 'segMode', 'data-m', 'flop');
   const drawn = [app.cur.spot];
   // 222 flop questions comprise one full 148-matchup pass plus 74 size spots.
   for (let i = 1; i < 222; i++) {
-    switch (i % 3) {
-      case 0:
-        select(app, 'segMode', 'data-m', 'rfi');
-        select(app, 'segMode', 'data-m', 'flop');
-        break;
-      case 1:
-        select(app, 'segFormat', 'data-f', app.state.format === '6max' ? '9max' : '6max');
-        break;
-      case 2:
-        select(app, 'segStakes', 'data-s', app.state.stakes === '13' ? '25' : '13');
-        break;
+    if (i % 2) {
+      select(app, 'segFormat', 'data-f', app.state.format === '6max' ? '9max' : '6max');
+    } else {
+      select(app, 'segMode', 'data-m', 'rfi');
+      select(app, 'segMode', 'data-m', 'flop');
     }
     drawn.push(app.cur.spot);
   }
@@ -453,90 +462,89 @@ test('table, stake and mode switches preserve flop coverage within the session',
 
 let scenarioSeed = SEED;
 for (const [format, seats] of Object.entries(formats)) {
-  for (const [level, blinds] of Object.entries(stakes)) {
-    for (const mode of ['rfi', 'flop']) {
-      const seed = scenarioSeed++;
-      const rounds = mode === 'flop' ? 1332 : RFI_ROUNDS;
-      test([format, mode, '$' + blinds.sb + '/$' + blinds.bb, rounds + ' scored', 'seed ' + seed].join(' '), t => {
-        const app = loadTrainer({seed});
-        setTable(app, format, mode, level);
-        const counts = new Map();
-        const holdings = new Set();
-        const sequence = [];
-        let correct = 0;
-        let streak = 0;
-        let best = 0;
-        for (let i = 0; i < rounds; i++) {
-          if (i) app.$('nextBtn').onclick();
-          assert.equal(app.cur.mode, mode);
-          const key = mode === 'rfi' ? app.cur.heroPos : questionKey(app.cur.spot);
-          const visit = countVisit(counts, key);
-          if (mode === 'flop') sequence.push(app.cur.spot);
-          holdings.add([...app.cur.cards].sort().join());
-          const ok = mode === 'rfi' ? submitRfi(app, seats, blinds, visit) : submitFlop(app, seats, blinds.bb, visit);
-          correct += Number(ok);
-          streak = ok ? streak + 1 : 0;
-          best = Math.max(best, streak);
-          assert.equal(app.answered, true, 'did not grade round ' + (i + 1));
-          assert.equal(app.stats.total, i + 1, 'must score exactly once');
-          assert.equal(app.stats.correct, correct, 'mismatched grade at round ' + (i + 1));
-          assert.equal(app.stats.streak, streak);
-          assert.equal(app.stats.best, best);
-          assert.doesNotMatch(app.$('sitMeta').textContent + app.$('qText').textContent +
-            app.$('freqList').textContent + app.$('explain').textContent, /NaN|Infinity|undefined/);
-        }
-        if (mode === 'flop') {
-          checkFlopSchedule(sequence, counts, t);
-          return;
-        }
-        const groups = seats.slice(0, -1);
-        assert.deepEqual([...counts.keys()].sort(), [...groups].sort());
-        for (const count of counts.values()) assert.ok(count >= 16); // four actions x four raise sizes
-        const mean = rounds / groups.length;
-        const chiSquared = groups.reduce((sum, group) => sum + (counts.get(group) - mean) ** 2 / mean, 0);
-        assert.ok(chiSquared < (groups.length === 5 ? 18.467 : 24.322), 'non-uniform opening seat draw');
-        t.diagnostic('opening seats ' +
-          groups.map(group => group + '=' + counts.get(group)).join(', ') + '; ' + holdings.size +
-          ' distinct hero holdings; group chi-square=' + chiSquared.toFixed(2) + ' (df=' + (groups.length - 1) + ')');
-      });
-    }
+  for (const mode of ['rfi', 'flop']) {
+    const seed = scenarioSeed++;
+    const rounds = mode === 'flop' ? 1332 : RFI_ROUNDS;
+    test([format, mode, rounds + ' scored', 'seed ' + seed].join(' '), t => {
+      const app = loadTrainer({seed});
+      setTable(app, format, mode);
+      const counts = new Map();
+      const holdings = new Set();
+      const sequence = [];
+      let correct = 0;
+      let streak = 0;
+      let best = 0;
+      for (let i = 0; i < rounds; i++) {
+        if (i) app.$('nextBtn').onclick();
+        assert.equal(app.cur.mode, mode);
+        const key = mode === 'rfi' ? app.cur.heroPos : questionKey(app.cur.spot);
+        const visit = countVisit(counts, key);
+        if (mode === 'flop') sequence.push(app.cur.spot);
+        holdings.add([...app.cur.cards].sort().join());
+        const ok = mode === 'rfi' ? submitRfi(app, seats, visit) : submitFlop(app, seats, visit);
+        correct += Number(ok);
+        streak = ok ? streak + 1 : 0;
+        best = Math.max(best, streak);
+        assert.equal(app.answered, true, 'did not grade round ' + (i + 1));
+        assert.equal(app.stats.total, i + 1, 'must score exactly once');
+        assert.equal(app.stats.correct, correct, 'mismatched grade at round ' + (i + 1));
+        assert.equal(app.stats.streak, streak);
+        assert.equal(app.stats.best, best);
+        assert.doesNotMatch(app.$('sitMeta').textContent + app.$('qText').textContent +
+          app.$('freqList').textContent + app.$('explain').textContent, /NaN|Infinity|undefined|[$＄¥￥]/);
+      }
+      if (mode === 'flop') {
+        checkFlopSchedule(sequence, counts, t);
+        return;
+      }
+      const groups = seats.slice(0, -1);
+      assert.deepEqual([...counts.keys()].sort(), [...groups].sort());
+      for (const count of counts.values()) assert.ok(count >= 16); // four actions x four raise sizes
+      const mean = rounds / groups.length;
+      const chiSquared = groups.reduce((sum, group) => sum + (counts.get(group) - mean) ** 2 / mean, 0);
+      assert.ok(chiSquared < (groups.length === 5 ? 18.467 : 24.322), 'non-uniform opening seat draw');
+      t.diagnostic('opening seats ' +
+        groups.map(group => group + '=' + counts.get(group)).join(', ') + '; ' + holdings.size +
+        ' distinct hero holdings; group chi-square=' + chiSquared.toFixed(2) + ' (df=' + (groups.length - 1) + ')');
+    });
   }
 }
 
-test('miss review restores the original format, stakes and cards across table changes', () => {
+test('miss review restores the original format and cards across table changes', () => {
   const app = loadTrainer();
   const missed = [];
-  for (const [format, level, seat] of [['9max', '25', 'UTG+1'], ['6max', '13', 'BTN']]) {
-    setTable(app, format, 'rfi', level);
+  for (const [format, seat] of [['9max', 'UTG+1'], ['6max', 'BTN']]) {
+    setTable(app, format, 'rfi');
     for (let n = 0; n < 100 && app.cur.heroPos !== seat; n++) app.newQuestion();
     assert.equal(app.cur.heroPos, seat);
     const key = [format, seat, app.cur.hk].join('|');
     app.custom[key] = 0.5;
-    const expected = {format, level, seat, hk: app.cur.hk, cards: [...app.cur.cards]};
+    const expected = {format, seat, hk: app.cur.hk, cards: [...app.cur.cards]};
     actionButton(app, 'allin').onclick();
     assert.equal(app.stats.misses[0].raiseFreq, 0.5);
+    assert.equal(Object.hasOwn(app.stats.misses[0], 'stakes'), false);
     app.custom[key] = 1;
     missed.unshift(expected);
   }
   app.renderStats();
   assert.equal((app.$('missList').textContent.match(/50%/g) || []).length, 2, 'historical chart values');
-  setTable(app, '9max', 'flop', '25');
+  setTable(app, '9max', 'flop');
   app.$('reviewBtn').onclick();
   for (const [i, item] of missed.entries()) {
     if (i) app.$('nextBtn').onclick();
     assert.equal(app.state.format, item.format);
-    assert.equal(app.state.stakes, item.level);
     assert.equal(app.cur.mode, 'rfi');
     assert.equal(app.cur.heroPos, item.seat);
     assert.equal(app.cur.hk, item.hk);
     assert.deepEqual([...app.cur.cards], item.cards);
-    for (const [id, attr, value] of [['segFormat', 'data-f', item.format], ['segStakes', 'data-s', item.level]]) {
-      const selected = app.$(id).querySelectorAll('button').filter(b => b.getAttribute('aria-pressed') === 'true');
-      assert.deepEqual(selected.map(b => b.getAttribute(attr)), [value]);
-    }
+    const selected = app.$('segFormat').querySelectorAll('button').filter(b => b.getAttribute('aria-pressed') === 'true');
+    assert.deepEqual(selected.map(b => b.getAttribute('data-f')), [item.format]);
     actionButton(app, 'raise').onclick();
     app.$('sizeRow').querySelectorAll('button')[0].onclick();
   }
   assert.equal(app.stats.total, 4);
   assert.equal(app.stats.correct, 2);
+  app.$('tab-stats').onclick();
+  assert.equal(app.$('tab-stats').getAttribute('aria-selected'), 'true');
+  assert.deepEqual(['sbTotal', 'sbAcc', 'sbStreak', 'sbBest'].map(id => app.$(id).textContent), ['4', '50%', '2', '2']);
 });

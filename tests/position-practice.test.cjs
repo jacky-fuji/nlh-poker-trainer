@@ -29,9 +29,8 @@ function select(app, id, attribute, value) {
   click(button);
 }
 
-function enter(app, format = '6max', stakes = '13', theme = 'position') {
+function enter(app, format = '6max', theme = 'position') {
   select(app, 'segFormat', 'data-f', format);
-  select(app, 'segStakes', 'data-s', stakes);
   select(app, 'segMode', 'data-m', 'compare');
   if (app.cur.theme !== theme) select(app, 'compareThemes', 'data-theme', theme);
   assert.equal(app.cur.mode, 'compare');
@@ -75,64 +74,81 @@ function pictured(app, id, cards) {
   for (const card of cards) assert.ok(contents.includes(card), 'missing ' + card + ' in ' + id);
 }
 
+function checkEvAmounts(element, expectedBB) {
+  const text = element.textContent;
+  assert.doesNotMatch(text, /[$＄¥￥]/);
+  const values = Array.from(text.matchAll(/([+−-]?\d+(?:\.\d+)?)\s*BB/g), m => Number(m[1].replace('−', '-')));
+  assert.equal(values.length, expectedBB.length, text);
+  for (const [index, value] of values.entries()) {
+    assert.ok(Math.abs(value - expectedBB[index]) <= 0.005001, 'displayed EV in BB: ' + text);
+  }
+}
+
 let seed = 20261129;
 for (const format of ['6max', '9max']) {
-  for (const stakes of ['13', '25']) {
-    const caseSeed = seed++;
-    test(format + ' stake ' + stakes + ': all reachable position decisions and stack choices through quiz controls', t => {
-      const app = loadTrainer({seed: caseSeed});
-      const position = positionBank(app);
-      const stack = new Map(Array.from(app.STACK_DRILLS, drill => [drill.id, drill]));
-      assert.ok(position.size > 0 && stack.size > 0);
-      enter(app, format, stakes);
-      const maxStackChoices = Math.max(...Array.from(stack.values(), d => d.choices.length));
-      for (const [theme, count, passes] of [['position', position.size, 2], ['stack', stack.size, maxStackChoices]]) {
-        if (app.cur.theme !== theme) select(app, 'compareThemes', 'data-theme', theme);
-        for (let pass = 0; pass < passes; pass++) {
-          const seen = new Set();
-          for (let i = 0; i < count; i++) {
-            if (i || pass) click(app.$('compareNext'));
-            const q = app.cur;
-            assert.equal(q.theme, theme);
-            assert.equal(app.answered, false);
-            assert.equal(app.$('compareFeedback').hidden, true);
-            const key = theme === 'position' ? positionKey(q) : q.drillId;
-            assert.ok(!seen.has(key), 'repeated before end of cycle ' + key);
-            seen.add(key);
-            const buttons = app.$('compareActions').querySelectorAll('button');
-            const actions = buttons.map(b => b.getAttribute('data-choice'));
-            if (theme === 'position') {
-              const entry = position.get(key);
-              assert.ok(entry, 'unreachable or unknown position ' + key);
-              assert.equal(q.heroPos, nodes[q.node].seat);
-              assert.equal(hand(q.cards), hand(entry.cards));
-              assert.equal(new Set([...entry.solution.board, ...q.cards]).size, 5);
-              pictured(app, 'compareBoard', entry.solution.board);
-              pictured(app, 'compareHand', q.cards);
-              assert.deepEqual([...actions].sort(), [...nodes[q.node].actions].sort());
-              assert.ok(app.$('compareHistory').textContent && app.$('compareRangesText').textContent);
-              const action = nodes[q.node].actions[pass];
-              const right = Math.max(...entry.row.ev) - entry.row.ev[pass] <= 1e-6;
-              answer(app, action, right);
+  const caseSeed = seed++;
+  test(format + ': all reachable position decisions and stack choices through quiz controls', t => {
+    const app = loadTrainer({seed: caseSeed});
+    const position = positionBank(app);
+    const stack = new Map(Array.from(app.STACK_DRILLS, drill => [drill.id, drill]));
+    assert.ok(position.size > 0 && stack.size > 0);
+    enter(app, format);
+    const maxStackChoices = Math.max(...Array.from(stack.values(), d => d.choices.length));
+    for (const [theme, count, passes] of [['position', position.size, 2], ['stack', stack.size, maxStackChoices]]) {
+      if (app.cur.theme !== theme) select(app, 'compareThemes', 'data-theme', theme);
+      for (let pass = 0; pass < passes; pass++) {
+        const seen = new Set();
+        for (let i = 0; i < count; i++) {
+          if (i || pass) click(app.$('compareNext'));
+          const q = app.cur;
+          assert.equal(q.theme, theme);
+          assert.equal(app.answered, false);
+          assert.equal(app.$('compareFeedback').hidden, true);
+          const key = theme === 'position' ? positionKey(q) : q.drillId;
+          assert.ok(!seen.has(key), 'repeated before end of cycle ' + key);
+          seen.add(key);
+          const buttons = app.$('compareActions').querySelectorAll('button');
+          const actions = buttons.map(b => b.getAttribute('data-choice'));
+          if (theme === 'position') {
+            const entry = position.get(key);
+            assert.ok(entry, 'unreachable or unknown position ' + key);
+            assert.equal(q.heroPos, nodes[q.node].seat);
+            assert.equal(hand(q.cards), hand(entry.cards));
+            assert.equal(new Set([...entry.solution.board, ...q.cards]).size, 5);
+            pictured(app, 'compareBoard', entry.solution.board);
+            pictured(app, 'compareHand', q.cards);
+            assert.deepEqual([...actions].sort(), [...nodes[q.node].actions].sort());
+            assert.ok(app.$('compareHistory').textContent && app.$('compareRangesText').textContent);
+            const action = nodes[q.node].actions[pass];
+            const right = Math.max(...entry.row.ev) - entry.row.ev[pass] <= 1e-6;
+            answer(app, action, right);
+            // The solver's utility is in units of a whole 12BB starting pot.
+            const evBB = Array.from(entry.row.ev, value => value * 12);
+            const gapBB = Math.max(...evBB) - evBB[pass];
+            if (q.node.endsWith('VsJam')) {
+              checkEvAmounts(app.$('evValue'), [evBB[1]]);
+              checkEvAmounts(app.$('compareActionEv'), [gapBB]);
             } else {
-              const drill = stack.get(key);
-              assert.ok(drill, 'unknown stack drill ' + key);
-              assert.equal(q.heroPos, drill.spot.heroPos);
-              assert.deepEqual([...actions].sort(), Array.from(drill.choices, c => c.id).sort());
-              const choice = drill.choices[pass % actions.length].id;
-              answer(app, choice, choice === drill.correctId);
+              checkEvAmounts(app.$('compareActionEv'), [...evBB, gapBB]);
             }
-            assert.doesNotMatch(app.$('compareQuestion').textContent + app.$('compareHistory').textContent +
-              app.$('compareMeta').textContent + app.$('compareVerdict').textContent, /NaN|undefined|Infinity/);
+          } else {
+            const drill = stack.get(key);
+            assert.ok(drill, 'unknown stack drill ' + key);
+            assert.equal(q.heroPos, drill.spot.heroPos);
+            assert.deepEqual([...actions].sort(), Array.from(drill.choices, c => c.id).sort());
+            const choice = drill.choices[pass % actions.length].id;
+            answer(app, choice, choice === drill.correctId);
           }
-          assert.equal(seen.size, count);
+          assert.doesNotMatch(app.$('compareQuestion').textContent + app.$('compareHistory').textContent +
+            app.$('compareMeta').textContent + app.$('compareVerdict').textContent, /NaN|undefined|Infinity|[$＄¥￥]/);
         }
+        assert.equal(seen.size, count);
       }
-      assert.equal(app.stats.total, 2 * position.size + maxStackChoices * stack.size);
-      t.diagnostic(position.size + ' reachable position states (both actions), ' + stack.size +
-        ' stack questions (each available choice), ' + app.stats.total + ' scores, seed ' + caseSeed);
-    });
-  }
+    }
+    assert.equal(app.stats.total, 2 * position.size + maxStackChoices * stack.size);
+    t.diagnostic(position.size + ' reachable position states (both actions), ' + stack.size +
+      ' stack questions (each available choice), ' + app.stats.total + ' scores, seed ' + caseSeed);
+  });
 }
 
 function setTiming(app, id, timing) {
@@ -199,7 +215,7 @@ test('unreachable jam histories stay disabled and stale buttons cannot score a d
 
 test('all stack comparisons change the named stack and return to the same question without consuming a draw', () => {
   const app = loadTrainer();
-  enter(app, '9max', '25', 'stack');
+  enter(app, '9max', 'stack');
   const seen = new Set();
   for (let i = 0; i < app.STACK_DRILLS.length; i++) {
     if (i) click(app.$('compareNext'));
@@ -270,9 +286,9 @@ test('hint timing and table settings preserve the current comparison and score',
   assert.ok(app.$('oddsCalc').textContent.includes((100 * required).toFixed(1) + '%'));
   assert.equal(app.$('evValue').textContent, '');
   select(app, 'segFormat', 'data-f', '9max');
-  select(app, 'segStakes', 'data-s', '25');
   assert.equal(positionKey(app.cur), key);
-  assert.match(app.$('compareMeta').textContent, /12BB（\$60）/);
+  assert.match(app.$('compareMeta').textContent, /12\s*BB/);
+  assert.doesNotMatch(app.$('compareMeta').textContent, /[$＄¥￥]/);
   assert.equal(app.stats.total, 1);
   assert.equal(app.answered, true);
   setTiming(app, 'hintEv', 'always');

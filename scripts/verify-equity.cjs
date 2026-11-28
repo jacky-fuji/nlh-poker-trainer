@@ -266,23 +266,20 @@ function verifyPrice(app, spot, entry, label) {
   entry.prices.set(price, sign);
   app.cur = {mode: "flop", spot, heroPos: spot.heroPos || "BTN", cards: spot.hero};
   app.answered = true;
-  for (const [stakes, bb] of [["13", 3], ["25", 5]]) {
-    app.state.stakes = stakes;
-    const metrics = app.flopCallMetrics(spot);
-    assert.equal(metrics.call, bet * bb, label + " call");
-    assert.equal(metrics.pot, pot * bb, label + " current pot");
-    assert.equal(metrics.finalPot, finalPot * bb, label + " final pot");
-    assert.equal(metrics.required, bet / finalPot, label + " pot odds");
-    assert.ok(Number.isFinite(metrics.equity) && Number.isFinite(metrics.ev), label + " missing math");
-    assert.ok(Math.abs(metrics.equity - entry.shareUnits / entry.totalUnits) < 1e-12, label + " pot share");
-    assert.ok(Math.abs(metrics.ev - netUnits * bb / entry.totalUnits) < 1e-10, label + " call EV");
-    for (const action of ["call", "fold"]) {
-      const previousCorrect = app.stats.correct, previousTotal = app.stats.total;
-      const correct = sign === 0 || (action === "call" ? sign > 0 : sign < 0);
-      app.flopAnswer(action);
-      assert.equal(app.stats.total, previousTotal + 1, label + " scored answer");
-      assert.equal(app.stats.correct - previousCorrect, Number(correct), label + " " + action);
-    }
+  const metrics = app.flopCallMetrics(spot);
+  assert.equal(metrics.call, bet, label + " call (BB)");
+  assert.equal(metrics.pot, pot, label + " current pot (BB)");
+  assert.equal(metrics.finalPot, finalPot, label + " final pot (BB)");
+  assert.equal(metrics.required, bet / finalPot, label + " pot odds");
+  assert.ok(Number.isFinite(metrics.equity) && Number.isFinite(metrics.ev), label + " missing math");
+  assert.ok(Math.abs(metrics.equity - entry.shareUnits / entry.totalUnits) < 1e-12, label + " pot share");
+  assert.ok(Math.abs(metrics.ev - netUnits / entry.totalUnits) < 1e-10, label + " call EV (BB)");
+  for (const action of ["call", "fold"]) {
+    const previousCorrect = app.stats.correct, previousTotal = app.stats.total;
+    const correct = sign === 0 || (action === "call" ? sign > 0 : sign < 0);
+    app.flopAnswer(action);
+    assert.equal(app.stats.total, previousTotal + 1, label + " scored answer");
+    assert.equal(app.stats.correct - previousCorrect, Number(correct), label + " " + action);
   }
 }
 
@@ -315,7 +312,7 @@ function checkAppModels(app) {
   console.log(byBoard.size + " matchups, " + totals.runouts + " runouts: " + totals.wins +
     " hero wins, " + totals.ties2 + " two-way splits, " + totals.ties3 + " three-way splits, " + losses + " losses.");
   console.log("144 new rank-distinct flops: 18 per board texture and player-count combination, 3 per equity band.");
-  console.log(spots.length + " priced action spots at both stakes, " + (spots.length * 4) +
+  console.log(spots.length + " priced action spots in BB, " + (spots.length * 2) +
     " graded call/fold responses. The best action changes with the price on " + priceSensitive + " new flops.");
 }
 

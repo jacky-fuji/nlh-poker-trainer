@@ -80,10 +80,8 @@ test('preferences survive reloads and the RFI / sizing paths clear prior values'
   assert.match(app.$('oddsCalc').textContent, /22\.2%/);
   assert.match(app.$('equityValue').textContent, /7\.4%/);
   setTiming(app, 'hintEv', 'always');
-  assert.match(app.$('evValue').textContent, /15\.99/);
-  app.state.stakes = '25';
-  dealFlop(app, multiway);
-  assert.match(app.$('evValue').textContent, /26\.64/);
+  assert.equal(app.$('evValue').textContent, '−5.33 BB');
+  assert.doesNotMatch(app.$('oddsCalc').textContent + app.$('evValue').textContent, /[$＄¥￥]/);
   dealFlop(app, spot => spot.type === 'size');
   checkVisibility(app, ['never', 'never', 'never'], false);
   assert.ok(app.$('hintContext').textContent);

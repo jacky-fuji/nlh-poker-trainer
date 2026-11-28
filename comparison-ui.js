@@ -82,8 +82,7 @@ var ComparisonPractice = (function(){
   }
 
   function setText(id,text){ $(id).textContent=text; }
-  function dollars(bb){ return "$"+Number((bb*stakesBB()).toFixed(2)); }
-  function amount(bb){ return Number(bb.toFixed(2))+"BB（"+dollars(bb)+"）"; }
+  function amount(bb){ return Number(bb.toFixed(2))+"BB"; }
   function cardsHTML(cards){
     return cards.map(c=>cardHTML(c[0],c[1])).join("");
   }
@@ -101,54 +100,56 @@ var ComparisonPractice = (function(){
 
   function renderPosition(){
     const q=current, stack=POT_BB*q.spr, facing=lines[q.node].actions[0]==="fold";
-    setText("compareTitle","BTN 対 BB");
+    setText("compareTitle",lines[q.node].label);
     const reachable=new Set(positionQuestions.filter(row=>row.solutionId===q.solutionId && row.spr===q.spr).map(row=>row.node));
     $("compareNode").innerHTML=Object.entries(lines).map(([id,line])=>{
       const available=reachable.has(id);
       return '<option value="'+id+'"'+(available?"":" disabled")+'>'+line.label+(available?"":"（到達なし）")+'</option>';
     }).join("");
     $("compareNode").value=q.node;
-    setText("compareMeta","開始ポット "+amount(POT_BB)+"　有効スタック "+amount(stack)+"　開始時SPR "+q.spr);
+    setText("compareMeta","開始ポット "+amount(POT_BB)+"　有効 "+amount(stack)+"　SPR "+q.spr);
     $("compareBoard").innerHTML=cardsHTML(q.solution.board);
     $("compareHand").innerHTML=cardsHTML(q.cards);
-    setText("compareHandLabel","あなたの手札（"+q.heroPos+"）");
+    setText("compareHandLabel","あなた（"+q.heroPos+"）");
     const histories={
-      bbOpen:"BB（あなた）が先に行動します。",
-      btnAfterCheck:"BBがチェック → BTN（あなた）の番です。",
-      btnVsJam:"BBが "+amount(stack)+" をオールイン → BTN（あなた）の番です。",
-      bbVsJam:"BB（あなた）がチェック → BTNが "+amount(stack)+" をオールイン → BBの番です。"
+      bbOpen:"BB（あなた）から行動",
+      btnAfterCheck:"BBチェック → BTNの番",
+      btnVsJam:"BBオールイン "+amount(stack)+" → BTNの番",
+      bbVsJam:"BBチェック → BTN全額 "+amount(stack)+" → BBの番"
     };
     setText("compareHistory",histories[q.node]);
-    const price=facing ? "現在のポットは "+amount(POT_BB+stack)+"、コール額は "+amount(stack)+"。 " : "";
-    setText("compareSituation",price+"例示レンジを使い、チェックかオールイン、オールインにはフォールドかコールに絞って採点します。席を替えると、相手レンジと自分の番までの行動が変わります。両者チェックまたはコールでリバーまで配り、レーキはゼロです。");
+    const price=facing ? "現在のポット "+amount(POT_BB+stack)+"　コール "+amount(stack)+"\n" : "";
+    setText("compareSituation",price+"例示レンジ・ベットは全額・レーキ0");
     const ranges=["BB","BTN"].map(seat=>seat+"　"+q.solution.ranges[seat].map(h=>h.cards.join("")+" ×"+h.weight).join("、"));
-    setText("compareRangesText","このフロップを練習するための開始レンジです。×の数字は組み合わせの相対的な重みです。既知カードと重なる組み合わせを除き、ここまでの行動に応じて相手の分布を更新します。\n"+
-      ranges.join("\n")+"\n採点には、このレンジと2択のベットツリーで求めた均衡戦略を使います。");
-    setText("compareQuestion","この2択で期待値の高いアクションは？");
+    setText("compareRangesText","各席の開始レンジを示します。×の数字は相対的な重みです。既知カードと重なる組み合わせを除き、ここまでの行動で相手の分布を更新します。席を替えるとレンジと手番が変わります。\n"+
+      ranges.join("\n")+"\n両者のチェックまたはオールインへのコールでリバーまで配ります。この2択で求めた均衡戦略を使って採点します。");
+    setText("compareQuestion","期待値が高いアクションは？");
     const peer=otherSeat(),depth=otherDepth();
     wireRelated("compareOtherSeat",peer,peer?"同じ手で "+peer.heroPos+" 側へ":"同じ手で席を比較");
     wireRelated("compareSameSeatDepth",depth,depth?"同じ手で SPR "+depth.spr+" へ":"同じ手で深さを比較");
     $("comparePair").hidden=true;
   }
   function renderStack(){
-    const d=current.drill, s=d.spot, placed={};
+    const d=current.drill, s=d.spot;
     $("compareBoard").innerHTML="";
     $("compareHand").innerHTML="";
     setText("compareRangesText","");
     setText("compareTitle",d.title);
-    setText("compareMeta",s.street+"　あなたは "+s.heroPos+"　開始ポット "+amount(s.startPotBB));
+    setText("compareMeta","あなた "+s.heroPos+"　開始ポット "+amount(s.startPotBB)+"（全員対象・レーキ0）");
     const stacks=Object.entries(s.stacksBB).map(([seat,chips])=>seat+" "+amount(chips));
     const jp={check:"チェック",bet:"ベット",call:"コール",raise:"レイズ",fold:"フォールド"};
-    const history=s.history.map(a=>{
-      placed[a.pos]=(placed[a.pos]||0)+(a.amountBB||0);
-      if(!a.amountBB) return a.pos+" "+jp[a.action];
-      return a.pos+" "+jp[a.action]+"で追加 "+a.amountBB+"BB"+
-        (placed[a.pos]!==a.amountBB?"（このストリート計 "+placed[a.pos]+"BB）":"")+(a.allIn?"・オールイン":"");
-    });
-    setText("compareHistory","開始時の残りスタック　"+stacks.join(" ／ ")+"\n"+
-      (history.length?"行動順　"+history.join(" → "):"このストリートの最初のアクションです。"));
-    setText("compareSituation",d.situation);
-    setText("compareQuestion",d.question);
+    const move=a=>a.pos+" "+(a.allIn?"全額":"")+jp[a.action]+(a.amountBB?" +"+amount(a.amountBB):"");
+    const history=s.history.map(move).join(" → ");
+    setText("compareHistory","開始スタック　"+stacks.join("・")+"\n"+(history||"このストリートの最初の手番"));
+    const givens=[];
+    if(s.projection.length) givens.push("仮定　"+s.projection.map(move).join(" → "));
+    if(s.equities.length){
+      const shares=s.equities.map(e=>e.seats.join("・")+" "+percent(e.equity));
+      givens.push(s.heroPos+"のEQT　"+shares.join(" ／ ")+"。以降の追加ベットなし。");
+    }
+    setText("compareSituation",givens.join("\n"));
+    setText("compareStackPremise",d.situation+"　履歴の「+」は、その手番で新たに出すチップです。");
+    setText("compareQuestion",d.kind==="callEV"?"フォールドを0BBとしたコールEVは？":d.question);
     $("compareOtherSeat").hidden=true;
     $("compareSameSeatDepth").hidden=true;
     const pair=otherStack();
@@ -169,8 +170,11 @@ var ComparisonPractice = (function(){
     $("compareNodeControl").hidden=!position;
     $("compareDeal").hidden=!position;
     $("compareRanges").hidden=!position;
+    $("compareStackDetails").hidden=position;
     if(position) renderPosition(); else renderStack();
+    $("compareSituation").hidden=!$("compareSituation").textContent;
     const actions=$("compareActions");
+    actions.classList.toggle("stack-choices",!position);
     actions.innerHTML="";
     for(const c of choices()){
       const b=document.createElement("button");
@@ -182,6 +186,9 @@ var ComparisonPractice = (function(){
       actions.appendChild(b);
     }
     $("compareFeedback").hidden=!answered;
+    $("compareOutcome").hidden=!answered;
+    const navigation=$(answered?"compareAfterNav":"compareBeforeNav"), advance=$("compareAdvance");
+    if(advance.parentNode!==navigation) navigation.appendChild(advance);
     hints();
     if(answered) feedback();
   }
@@ -197,7 +204,8 @@ var ComparisonPractice = (function(){
     answered=true;
     recordResult(score(id),theme==="position"?"比較 "+current.heroPos:"スタック");
     render();
-    focusOn("compareFeedback");
+    if($("compareVerdict").focus) $("compareVerdict").focus({preventScroll:true});
+    $("compareOutcome").scrollIntoView({block:"nearest"});
   }
   function percent(value){ return Number((value*100).toFixed(2))+"%"; }
   function bbEv(value){
@@ -238,15 +246,18 @@ var ComparisonPractice = (function(){
     if(position){
       const q=current, facing=lines[q.node].actions[0]==="fold";
       const stack=POT_BB*q.spr, pot=POT_BB+stack;
-      metric={equity:q.entry.eq,call:facing?stack*stakesBB():0,pot:pot*stakesBB(),
-        finalPot:(pot+stack)*stakesBB(),required:stack/(pot+stack),
-        ev:facing?q.entry.ev[1]*POT_BB*stakesBB():null};
+      metric={equity:q.entry.eq,call:facing?stack:0,pot,
+        finalPot:pot+stack,required:stack/(pot+stack),
+        ev:facing?q.entry.ev[1]*POT_BB:null};
       detail="あなたの手札とここまでの行動で絞った相手レンジに対する、リバーでの平均の取り分です。引き分けは折半します。";
-      if(!facing) note="ここではチェックとオールインから選びます。ポットオッズとコールEVは、オールインに直面する場面で確認できます。";
+      if(!facing && hintVisible("odds")) note="ポットオッズはオールインを受けた局面で表示します。";
     }else{
-      note="スタック問題で使う前提と取り分は問題文にあります。回答後に各ポットの計算を確認できます。";
+      note="スタック問題の計算式は回答後に表示します。";
     }
-    const visible=paintMathHints(answered?"compareFeedbackHints":"compareQuestionHints",metric,detail);
+    const visible=paintMathHints("compareQuestionHints",metric,detail);
+    if(visible.odds){
+      setText("oddsValue",(metric.pot/metric.call).toFixed(2)+" 対 1（"+(100*metric.required).toFixed(1)+"%）");
+    }
     if(position && !answered && !visible.odds && !visible.equity && !visible.ev && !note && Object.values(hintTiming).includes("after")){
       note="回答後に計算結果を表示します。";
     }
@@ -258,7 +269,7 @@ var ComparisonPractice = (function(){
     let text="";
     if(showEV){
       const a=lines[current.node].actions,e=current.entry.ev;
-      if(!facing) text="この判断からのEV　"+a.map((id,i)=>labels[id]+" "+bbEv(e[i])).join(" ／ ")+"。";
+      if(!facing) text="EV　"+a.map((id,i)=>labels[id]+" "+bbEv(e[i])).join(" ／ ")+"。";
       if(answered){
         const loss=Math.max(...e)-e[a.indexOf(cur.picked)];
         text+="最も高い選択との差は "+bbEv(loss).replace(/^\+/,"")+" です。";
@@ -283,7 +294,7 @@ var ComparisonPractice = (function(){
         return;
       }
       const note=candidate.handKey===current.handKey?"":"元の手札はこの場面に到達しないため、同じボードとSPRで別の手札を表示しています。";
-      setQuestion(candidate,note,false);
+      setQuestion(candidate,note);
     };
   }
   return {next,render,hints,wire};
