@@ -9,7 +9,7 @@ var FreePlayUI = (function(){
   const remembered = new Set();
   let latest, commands, decisionKey, raiseOpen = false, raiseValue = "";
   let historyKey, onlyStars = false, historyOrder = "recent", handCount = 20, lossCount = 5;
-  let rangePos = "BTN", rangeCell = null;
+  let rangePos = "BTN", rangeCell = null, rangeFill = "actual", lastRangesData = null;
   let replayKey, frameIndex = 0, requestedFrame = null;
   let renderedPage, restoreFocus = "", reviewOrigin = null, returnToOrigin = false;
   // Action playback: the committed state is final, but the table steps
@@ -515,11 +515,20 @@ var FreePlayUI = (function(){
     const RANKS=["A","K","Q","J","T","9","8","7","6","5","4","3","2"];
     const panel=identified(el("section","fp-panel"),"fpRanges");
     panel.append(el("h3","","オープンレンジ実態"));
-    const data=m.ranges, agg=data.positions[rangePos];
+    const data=m.ranges;
+    if(data!==lastRangesData){
+      lastRangesData=data; rangeCell=null;
+      rangePos=OpenRange.POSITIONS.reduce((best,pos)=>data.positions[pos].opportunities>data.positions[best].opportunities?pos:best,"BTN");
+    }
+    const agg=data.positions[rangePos];
     const chartRow=data.chart?.[rangePos];
     const chartFreq=hk=>{ const v=chartRow && Object.hasOwn(chartRow,hk)?chartRow[hk]:0; return Number.isFinite(v)&&v>=0&&v<=1?v:0; };
     const pct=f=>num(Math.round(1000*f)/10)+"%";
-    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。セルの地色は参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度、下の帯はあなたの実際のレイズ割合です。セルを選ぶと内訳が出ます。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
+    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。塗りつぶしと罫線で2つの頻度を重ねています（初期表示は 塗り＝あなたの実際のレイズ割合（オレンジ）、罫線＝参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度）。ボタンで塗りつぶしを切り替えられます。セルの右下の小さい数字は配られた回数、セルを選ぶと内訳が出ます。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
+    const fillTabs=group("塗りつぶしの切り替え","fp-range-tabs");
+    fillTabs.append(btn("塗り：あなたの実績",()=>{rangeFill="actual";paint();},{cls:"fp-button"+(rangeFill==="actual"?" fp-primary":""),disabled:m.busy}),
+      btn("塗り：GTOチャート",()=>{rangeFill="chart";paint();},{cls:"fp-button"+(rangeFill==="chart"?" fp-primary":""),disabled:m.busy}));
+    panel.append(fillTabs);
     const tabs=group("ポジション","fp-range-tabs");
     for(const pos of OpenRange.POSITIONS){
       tabs.append(btn(pos+"（"+num(data.positions[pos].opportunities)+"）",()=>{rangePos=pos;rangeCell=null;paint();},
@@ -536,16 +545,22 @@ var FreePlayUI = (function(){
       for(let i=0;i<13;i++) for(let j=0;j<13;j++){
         const hk=i===j?RANKS[i]+RANKS[j]:(i<j?RANKS[i]+RANKS[j]+"s":RANKS[j]+RANKS[i]+"o");
         const f=chartFreq(hk), cell=agg.cells[hk];
+        const actual=cell?cell.raise/cell.n:null;
+        const fillF=rangeFill==="actual"?(actual??0):f;
+        const lineF=rangeFill==="actual"?f:actual;
         const b=el("button","fp-range-cell"+(rangeCell===hk?" fp-range-selected":""));
         b.type="button";
-        b.style.background="rgba(20,71,49,"+(f*0.82).toFixed(3)+")";
-        b.style.color=f>=0.45?"#f5faf5":"var(--ink)";
+        b.style.background=rangeFill==="actual"
+          ? "rgba(224,123,42,"+(fillF*0.92).toFixed(3)+")"
+          : "rgba(20,71,49,"+(fillF*0.82).toFixed(3)+")";
+        if(lineF===null) b.style.border="1px solid var(--line)";
+        else b.style.border=(lineF>=0.99?3:lineF>0?2:1)+"px solid "
+          +(rangeFill==="actual"
+            ? "rgba(20,71,49,"+(0.25+0.75*lineF).toFixed(3)+")"
+            : "rgba(224,123,42,"+(0.25+0.75*lineF).toFixed(3)+")");
+        b.style.color=fillF>=(rangeFill==="actual"?0.55:0.45)?"#f5faf5":"var(--ink)";
         b.append(el("span","fp-range-key",hk));
-        if(cell){
-          const track=el("span","fp-range-track"), fill=el("span","fp-range-fill");
-          fill.style.width=Math.round(100*cell.raise/cell.n)+"%";
-          track.append(fill); b.append(track);
-        }
+        if(cell) b.append(el("span","fp-range-n",num(cell.n)));
         b.setAttribute("aria-label",hk+" チャート "+pct(f)+(cell?" あなた "+num(cell.n)+"回中レイズ "+num(cell.raise)+"回":" まだ配られていません"));
         b.onclick=()=>{rangeCell=rangeCell===hk?null:hk;paint();};
         grid.append(b);

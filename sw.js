@@ -2,7 +2,7 @@
    been saved for an offline launch. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const RELEASE = 16;
+const RELEASE = 17;
 const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
