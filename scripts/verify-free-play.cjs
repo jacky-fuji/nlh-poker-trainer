@@ -206,7 +206,11 @@ async function reviewFirst(page, selected, checkBookmark = true) {
   assert.equal(last, selected.actions.length);
   assert.equal(await slider.inputValue(), '0');
   assert.deepEqual(await replay.locator('.fp-hero-cards .fp-card').allTextContents(), selected.cards);
-  assert.equal(await replay.locator('.fp-board .fp-card, .fp-shown-cards .fp-card').count(), 0);
+  assert.equal(await replay.locator('.fp-board .fp-card').count(), 0);
+  // Study replay reveals every seat's dealt cards from the first frame,
+  // including players who folded (owner-requested behaviour, PR #2). The
+  // live table still hides them until showdown; only the replay differs.
+  assert.equal(await replay.locator('.fp-shown-cards .fp-card').count(), 10);
   assert.ok(await page.locator('#fpReplayPrev').isDisabled());
   await page.locator('#fpReplayNext').click();
   assert.equal(await slider.inputValue(), '1');
@@ -216,10 +220,11 @@ async function reviewFirst(page, selected, checkBookmark = true) {
   assert.equal(Number(await slider.inputValue()), last);
   assert.ok(await page.locator('#fpReplayNext').isDisabled());
   const view = Engine.view(Engine.replay(selected.initial, selected.actions), 0);
+  const raw = Engine.replay(selected.initial, selected.actions);
   assert.deepEqual(await replay.locator('.fp-board .fp-card').allTextContents(), view.board);
-  for (const seat of view.seats.slice(1)) {
+  for (const seat of raw.seats.slice(1)) {
     assert.deepEqual(await replay.locator('[data-fp-seat="' + seat.index + '"] .fp-card').allTextContents(),
-      view.result.reason === 'showdown' && !seat.folded ? seat.cards : []);
+      seat.cards, 'study replay must show every dealt hand, folded or not');
   }
   const decision = page.locator('#fpPickDecision');
   if (await decision.isVisible()) {

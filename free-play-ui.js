@@ -240,10 +240,12 @@ var FreePlayUI = (function(){
       });
     }
     const center=el("div","fp-center");
-    // After settlement the engine's result.pot counts only the contested pots;
-    // add back any uncalled refunds so the displayed pot never shrinks from
-    // the total shown while the hand was live. The breakdown stays in ポットの精算.
-    const potTotal=v.done && v.result?v.result.pot+v.result.refunds.reduce((a,b)=>a+b,0):v.pot;
+    // After settlement the displayed pot is the contested pots only (the
+    // engine's result.pot). Uncalled refunds were never part of a pot —
+    // they go straight back to the bettor — so adding them in made the
+    // table's numbers stop adding up against the stacks and the ポットの
+    // 精算 breakdown. (An earlier change showed the gross total; reverted.)
+    const potTotal=v.done && v.result?v.result.pot:v.pot;
     const pot=el("strong","fp-pot","ポット "+bb(potTotal));
     if(live) pot.id="fpPot";
     const board=cards(v.board,"fp-board",live?"fpBoard":"");

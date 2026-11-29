@@ -328,3 +328,32 @@ is specific to the update transition window.
   265px, chips and badges sit clear of seat labels, no overlaps.
   scripts/verify-mobile-layout.cjs passes at all its viewports.
 - Service worker and page release markers bumped together to 14.
+
+### Addendum — branch `muse/fold-play-out` (2026-11-29, folded hands play out)
+
+- The fold auto-advance added in PR #2 is removed at the owner's
+  request: it settled a folded hand instantly and dealt the next one,
+  hiding the rest of the hand and making the table's chip movement
+  impossible to follow. A fold is now an ordinary action — the
+  remaining CPUs finish the hand with the usual step-by-step playback,
+  the result is shown, and the player advances with Next (or the
+  top-up / rebuy / reset controls).
+- Verified in a browser over six hands: after a fold the table stays on
+  the same hand until it completes, the result panel appears, the six
+  stacks sum to exactly 600 BB after every hand, and the next deal
+  carries the final stacks over (only the posted blinds differ).
+- The storage verifier's fold scenario now waits for the result state
+  instead of the next deal.
+- **Pot display corrected (reverts part of PR #1):** after settlement
+  the felt again shows the contested pots only (the engine's
+  result.pot). The PR #1 change added uncalled refunds into the shown
+  total, but refunded chips were never part of a pot — they go straight
+  back to the bettor — so the shown pot stopped agreeing with the
+  stacks and the settlement breakdown whenever a hand ended on an
+  uncalled bet. The live-controls verifier's pot assertion encodes the
+  contested-pot contract and now passes on folded hands too.
+- The same verifier's replay assertions are updated to the PR #2
+  contract the owner requested: study replay shows every seat's dealt
+  cards from the first frame, folded or not (the live table still
+  hides them until showdown).
+- Service worker and page release markers bumped together to 15.
