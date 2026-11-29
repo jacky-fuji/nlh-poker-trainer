@@ -133,8 +133,11 @@ function measureFormat(format) {
   $('#segFormat [data-f="' + format + '"]').click();
   $('#segMode [data-m="rfi"]').click();
   const topButtons = [...document.querySelectorAll('#segFormat button, #segMode button')].filter(visible);
-  if (topButtons.length !== 5 || Math.max(...topButtons.map(b => b.getBoundingClientRect().top)) -
-      Math.min(...topButtons.map(b => b.getBoundingClientRect().top)) > 2) issue('format and mode controls on different rows', format);
+  const rowTops = sel => [...document.querySelectorAll(sel)].filter(visible).map(b => b.getBoundingClientRect().top);
+  const sameRow = tops => tops.length && Math.max(...tops) - Math.min(...tops) <= 2;
+  if (topButtons.length !== 6 || !sameRow(rowTops('#segFormat button')) || !sameRow(rowTops('#segMode button')))
+    issue('format or mode controls wrap or are missing', format);
+  for (const b of topButtons) if (b.scrollWidth > b.clientWidth + 1) issue('selector label clipped: ' + b.textContent.trim(), format);
   for (const b of [...topButtons, ...document.querySelectorAll('.tabs button')]) tap(b, b.textContent.trim());
   for (const dealMode of ['random', 'cycle']) {
     const control = $('#rfiDealMode');
