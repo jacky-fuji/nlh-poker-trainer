@@ -288,3 +288,24 @@ generalised). Re-running the same reproduction now goes ready → preparing
 → ready with no reload. On the owner's Chrome the status had already
 recovered to オフライン準備完了 by the time it was inspected; the failure
 is specific to the update transition window.
+
+### Addendum — branch `muse/persistent-stacks` (2026-11-29, stacks carry over)
+
+- **Cash-game persistence:** free play no longer resets stacks each hand.
+  The next deal (including the fold auto-advance) starts from the finished
+  hand's final stacks. A CPU below the big blind reloads to 100 BB at the
+  deal; the hero gets explicit controls on the result panel — 次のハンド,
+  100 BBまで追加 (or リバイ when busted), and 全員100 BBで次のハンド
+  (fresh-table reset). Session net still accumulates from settlements, so
+  top-ups and reloads never distort the score.
+- **Review honesty kept:** the RFI comparison already scoped itself to
+  hands where all six seats start at exactly 100 BB; drifted-stack hands
+  are now reported uncovered with the reason 「RFIチャートの卓・スタック
+  条件外」, and the result panel and README say so. Postflop references
+  scope themselves out by line matching as before.
+- Verified in a browser at the deal frame: final stacks [88.5, 111.5, 100,
+  100, 100, 100] BB carried into the next hand exactly (only the posted
+  blinds differ); top-up put the hero back to 100 BB before posting; the
+  reset returned every seat to 100 BB. The live-controls verifier's
+  advance step now clicks the rebuy button when the hero is busted.
+- Service worker and page release markers bumped together to 13.

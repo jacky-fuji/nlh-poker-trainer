@@ -58,9 +58,14 @@ const FreePlay = (() => {
     return hand;
   }
 
-  function nextDeal(number, button) {
+  function nextDeal(number, button, stacks) {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    return applySteps(FreeEngine.newHand({number, button, seed, stacks:[200,200,200,200,200,200]}));
+    // Cash-game table: stacks carry over between hands. A CPU who can no
+    // longer post the big blind reloads to 100 BB, as a player rebuying
+    // at the table would; the hero reloads explicitly (top-up / rebuy).
+    const start = (stacks || [200,200,200,200,200,200]).slice();
+    for (let i = 1; i < start.length; i++) if (start[i] < 2) start[i] = 200;
+    return applySteps(FreeEngine.newHand({number, button, seed, stacks:start}));
   }
 
   function capture(session, hand) {
@@ -238,7 +243,7 @@ const FreePlay = (() => {
       // and can be reviewed from the history.
       session.number += 1;
       session.starred = false;
-      const upcoming = nextDeal(session.number, (hand.button + 1) % 6);
+      const upcoming = nextDeal(session.number, (hand.button + 1) % 6, hand.seats.map(s => s.stack));
       const extra = capture(session, upcoming);
       await save(session, previous, {completed:[record, extra].filter(Boolean)});
       return;
@@ -246,13 +251,19 @@ const FreePlay = (() => {
     await save(session, previous, {completed:record});
   }
 
-  async function next() {
+  async function dealNext(adjust) {
     const previous = playing();
     if (!table.done) throw new Error('現在のハンドを最後までプレイしてください。');
     const session = {...previous, number:previous.number + 1, starred:false};
-    const hand = nextDeal(session.number, (table.button + 1) % 6);
+    let stacks = table.seats.map(s => s.stack);
+    if (adjust === 'topup') stacks[0] = Math.max(stacks[0], 200);
+    else if (adjust === 'reset') stacks = stacks.map(() => 200);
+    else if (stacks[0] < 2) throw new Error('チップが不足しています。リバイして次のハンドへ進んでください。');
+    const hand = nextDeal(session.number, (table.button + 1) % 6, stacks);
     await save(session, previous, {completed:capture(session, hand)});
   }
+
+  async function next() { return dealNext(); }
 
   async function resume() {
     if (!active) { screen = 'lobby'; return; }
@@ -382,6 +393,7 @@ const FreePlay = (() => {
 
   const controls = {
     start:() => operation(start), act:action => operation(() => act(action)), next:() => operation(next),
+    topup:() => operation(() => dealNext('topup')), resetTable:() => operation(() => dealNext('reset')),
     pause:() => operation(() => review(selected.id)), resume:() => operation(resume), end:() => operation(end),
     cancelReview:() => reviewTask?.abort(),
     review:id => operation(() => review(id)), table:() => operation(async () => {

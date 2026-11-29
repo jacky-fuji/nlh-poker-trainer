@@ -262,7 +262,7 @@ var FreePlayUI = (function(){
     const winners=v.seats.filter((_,i)=>r.payouts[i]>0).map(s=>s.pos+(s.index===0?"（あなた）":""));
     panel.append(el("strong","","このハンドの収支 "+net((hero.stack-hero.start)/2)),
       el("span","", (r.reason==="showdown"?"ショーダウン":"フォールドで決着")+"　獲得 "+winners.join("・")),
-      note("各ハンドは全員100 BBから始まります。スタックは持ち越されず、収支だけがセッション成績に通算されます。"));
+      note("スタックは次のハンドに引き継がれます（キャッシュゲーム形式）。振り返りで参照モデルと比較されるのは、全員が100 BBで開始したハンドだけです。"));
     if(r.pots.length>1 || r.pots.some(p=>p.winners.length>1) || r.refunds.some(n=>n>0)){
       const lines=r.pots.map((p,i)=>el("p","", (i?"サイドポット "+i:"メインポット")+"　"+bb(p.amount)+" → "+
         p.winners.map(index=>v.seats[index].pos+" "+bb(p.awards[index])).join("・")));
@@ -348,7 +348,14 @@ var FreePlayUI = (function(){
     section.append(tableNode);
     if(v.done) section.append(result(v)); else section.append(actionControls(v));
     const nav=group("対局中の操作");
-    if(v.done) nav.append(btn("次のハンド",()=>command("next"),{id:"fpNext",cls:"fp-button fp-primary",disabled:m.busy}));
+    if(v.done){
+      const heroStack=v.seats[0].stack;
+      if(heroStack>=2) nav.append(btn("次のハンド",()=>command("next"),{id:"fpNext",cls:"fp-button fp-primary",disabled:m.busy}));
+      if(heroStack<200) nav.append(btn(heroStack<2?"リバイ（100 BB）して次のハンド":"100 BBまで追加して次のハンド",
+        ()=>command("topup"),{id:heroStack<2?"fpRebuy":"fpTopup",cls:"fp-button"+(heroStack<2?" fp-primary":""),disabled:m.busy}));
+      if(v.seats.some(s=>s.stack!==200)) nav.append(btn("全員100 BBで次のハンド",()=>command("resetTable"),
+        {id:"fpResetTable",cls:"fp-button",disabled:m.busy}));
+    }
     nav.append(star(v.number,m.session.starred,"fpStar"),
       btn("一時停止",()=>command("pause"),{id:"fpPause",disabled:m.busy}));
     if(v.done) nav.append(btn("セッション終了",()=>command("end"),{id:"fpEnd",disabled:m.busy}));
@@ -360,13 +367,13 @@ var FreePlayUI = (function(){
       const profile=m.profiles?.[s.index];
       return el("p","","CPU"+s.index+"（"+s.pos+"）　"+(profile?.label||"CPU")+(profile?.description?"　"+profile.description:""));
     });
-    section.append(disclosure("opponents","卓のCPUとルール", [note("ブラインド 0.5 / 1 BB・レーキ0。各ハンドを100 BBから始め、精算した収支をセッションに通算します。"),...opponents]));
+    section.append(disclosure("opponents","卓のCPUとルール", [note("ブラインド 0.5 / 1 BB・レーキ0。スタックはハンドをまたいで引き継がれ、精算した収支をセッションに通算します。チップが尽きたCPUは次のハンドで100 BBにリロードします。自分のチップはハンドの合間に100 BBまでの追加（リバイ）ができます。"),...opponents]));
     section.append(soundButton());
     return section;
   }
   function lobby(m){
     const section=el("section","fp-panel fp-lobby");
-    section.append(el("h2","","6人卓フリープレイ"),note("5人のCPUと1卓で対局します。ブラインドは0.5 / 1 BB。毎ハンド100 BBで始め、ボタンが移動します。"));
+    section.append(el("h2","","6人卓フリープレイ"),note("5人のCPUと1卓で対局します。ブラインドは0.5 / 1 BB。最初のハンドは全員100 BBで始め、スタックはハンドをまたいで引き継がれます。ボタンが移動します。"));
     const active=m.session && m.session.status!=="ended";
     if(active){
       section.append(el("h3","","進行中のセッション"),note("第"+num(m.session.number)+"ハンド・完了 "+num(m.session.completed)+"ハンド・累計 "+net(m.session.net/2)));

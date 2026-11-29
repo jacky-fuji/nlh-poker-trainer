@@ -61,7 +61,7 @@ async function publicTable(page, session) {
   await page.locator(selector).waitFor();
   // Busy renders disable buttons until the transaction (including CPU turns)
   // completes. The public tree must be ready for a decision or the next deal.
-  await page.locator('#fpActions button[data-fp-action]:enabled, #fpNext:enabled').first().waitFor();
+  await page.locator('#fpActions button[data-fp-action]:enabled, #fpNext:enabled, #fpRebuy:enabled').first().waitFor();
   const frame = await page.locator('#freePlayPanel').evaluate(panel => {
     const table = panel.querySelector('#fpTable');
     const texts = (root, css) => [...root.querySelectorAll(css)].map(node => node.textContent);
@@ -73,7 +73,7 @@ async function publicTable(page, session) {
     const actions = [...panel.querySelectorAll('#fpActions button[data-fp-action]:enabled')];
     return {number: Number(table.dataset.hand), street: table.dataset.street, seats,
       board: texts(table, '#fpBoard .fp-card'), hero: texts(table, '#fpHeroCards .fp-card'),
-      pot: table.querySelector('#fpPot').textContent, done: !!panel.querySelector('#fpNext'),
+      pot: table.querySelector('#fpPot').textContent, done: !!panel.querySelector('#fpNext, #fpRebuy'),
       actions: actions.map(button => button.dataset.fpAction), text: panel.innerText,
       labels: [...panel.querySelectorAll('[aria-label],[title]')].map(node => (node.getAttribute('aria-label') || '') + ' ' + node.title).join(' '),
       minTouch: Math.min(...actions.map(button => Math.min(button.offsetWidth, button.offsetHeight))),
@@ -331,7 +331,10 @@ async function main() {
         }
         if (session.number === HANDS) break;
         if (session.number % 25 === 0) console.log('INFO  completed ' + session.number + ' hands through the live controls.');
-        session = await commitAfter(page, session, () => page.locator('#fpNext').click());
+        // Stacks persist between hands now; when the hero is busted the
+        // done-state offers a rebuy button instead of the next-hand one.
+        const advance = await page.locator('#fpNext').count() ? '#fpNext' : '#fpRebuy';
+        session = await commitAfter(page, session, () => page.locator(advance).click());
         acted = false;
       }
     }
