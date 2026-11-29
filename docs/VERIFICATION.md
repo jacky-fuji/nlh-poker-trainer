@@ -161,7 +161,7 @@ The neutral river solver was compared to a separate dense traversal of all 1,070
 
 ### How often a normally dealt decision can be assessed
 
-A deterministic 4,000-hand six-seat sample uses one standard-profile player in the human seat and the five table CPU profiles elsewhere. The button rotates. The game draws ordinary decks independently of the reference bank. These numbers represent that policy and seed.
+A deterministic 4,000-hand six-seat sample uses one standard-profile player in the human seat and the five table CPU profiles elsewhere. The button rotates. The game draws ordinary decks independently of the reference bank. Two fresh Node processes produced identical reports for that policy and seed.
 
 | Hero decision | Decisions | Comparisons |
 | --- | ---: | ---: |
@@ -173,4 +173,4 @@ A deterministic 4,000-hand six-seat sample uses one standard-profile player in t
 
 Eight flop decisions reached the specified betting line. None also matched a solved board. The river returned frequencies and EVs for 593 decisions. Of these, 198 choices could be compared, 232 were within the model's numerical uncertainty and 163 took an action or size outside its tree. Four of the 198 comparisons used the BTN/BB model and 194 used the separately labeled uniform-range model. In total 1,993 hands contained a comparable decision and 195 contained a postflop action with a numerical EV comparison. All hands can be replayed. [Reproduce the sample](../scripts/verify-free-play-sample.cjs)
 
-At release, 81 Node tests passed. The installed Chromium run covered v7 to v8 upgrade, a cold standalone launch without the server and a resumed 100-hand session. Touch layouts were exercised at 320×568, 360×640 and 390×844. These browser runs used Linux Chromium with mobile viewports and emulated touch. Physical Android hardware was not part of this verification.
+At release, 81 Node tests passed. The installed Chromium run covered v7 to v8 upgrade, a cold standalone launch without the server and a resumed 100-hand session. Touch layouts were exercised at 320×568, 360×640 and 390×844. These browser runs used Linux Chromium with mobile viewports and emulated touch. The release-candidate 100-hand UI run recorded 343 decisions. The 101 running BB balances, stored payouts and replay controls were reconciled after the offline restart. A separate test interrupted a pending review, returned to the session list and rebuilt the review from the same saved hand. Physical Android hardware was not part of this verification.

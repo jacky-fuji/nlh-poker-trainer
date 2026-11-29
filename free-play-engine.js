@@ -236,8 +236,8 @@ var FreeEngine = (function () {
         continue;
       }
       const eligible = paid.filter(inHand).map(seat => seat.index);
-      // Folded contributions can create extra levels with identical eligible
-      // winners. Combine them before splitting to award odd chips only once.
+      // Eligibility can only shrink at a higher level, so equal lengths mean
+      // identical seats. Merge these levels before awarding an odd chip.
       const last = pots.at(-1);
       if (last && last.eligible.length === eligible.length) last.amount += amount;
       else pots.push({amount, eligible});
