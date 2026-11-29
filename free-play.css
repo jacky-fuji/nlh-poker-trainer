@@ -217,3 +217,12 @@
   #freePlayPanel .fp-action-row { gap: 3px; }
   #freePlayPanel .fp-action-row .fp-button { font-size: .79rem; }
 }
+#freePlayPanel .fp-range-tabs { flex-wrap: wrap; }
+#freePlayPanel .fp-range-summary { font-size: .9rem; font-weight: 700; margin: 8px 0 6px; }
+#freePlayPanel .fp-range-grid { display: grid; grid-template-columns: repeat(13,minmax(0,1fr)); gap: 2px; max-width: 560px; }
+#freePlayPanel .fp-range-cell { position: relative; aspect-ratio: 1/1; min-width: 0; padding: 0 0 5px; border: 1px solid var(--line); border-radius: 3px; font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+#freePlayPanel .fp-range-key { font-size: .56rem; font-weight: 700; line-height: 1; pointer-events: none; }
+#freePlayPanel .fp-range-track { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 3px; border-radius: 2px; background: rgba(128,128,128,.45); overflow: hidden; pointer-events: none; }
+#freePlayPanel .fp-range-fill { display: block; height: 100%; background: #e07b2a; }
+#freePlayPanel .fp-range-selected { outline: 2px solid var(--gold-ink); outline-offset: 1px; z-index: 1; }
+#freePlayPanel .fp-range-detail { font-size: .88rem; font-weight: 700; margin: 8px 0 2px; }

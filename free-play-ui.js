@@ -9,6 +9,7 @@ var FreePlayUI = (function(){
   const remembered = new Set();
   let latest, commands, decisionKey, raiseOpen = false, raiseValue = "";
   let historyKey, onlyStars = false, historyOrder = "recent", handCount = 20, lossCount = 5;
+  let rangePos = "BTN", rangeCell = null;
   let replayKey, frameIndex = 0, requestedFrame = null;
   let renderedPage, restoreFocus = "", reviewOrigin = null, returnToOrigin = false;
   // Action playback: the committed state is final, but the table steps
@@ -386,7 +387,9 @@ var FreePlayUI = (function(){
     }else{
       section.append(btn("対局を始める",()=>command("start"),{id:"fpStart",cls:"fp-button fp-primary",disabled:m.busy}));
     }
-    section.append(soundButton(),el("h3","fp-subheading","終了したセッション"));
+    section.append(soundButton());
+    section.append(btn("オープンレンジ実態",()=>command("ranges"),{id:"fpOpenRanges",disabled:m.busy}));
+    section.append(el("h3","fp-subheading","終了したセッション"));
     if(!m.sessions?.length){section.append(note("終了したセッションのハンドと成績がここに残ります。"));return section;}
     const list=el("ul","fp-list");
     for(const s of m.sessions){
@@ -506,6 +509,58 @@ var FreePlayUI = (function(){
     }
     panel.append(ranking);
     if(sum.losses.length>lossCount) panel.append(btn("続きを表示",()=>{lossCount+=10;paint();},{id:"fpMoreLosses"}));
+    return panel;
+  }
+  function rangesPanel(m){
+    const RANKS=["A","K","Q","J","T","9","8","7","6","5","4","3","2"];
+    const panel=identified(el("section","fp-panel"),"fpRanges");
+    panel.append(el("h3","","オープンレンジ実態"));
+    const data=m.ranges, agg=data.positions[rangePos];
+    const chartRow=data.chart?.[rangePos];
+    const chartFreq=hk=>{ const v=chartRow && Object.hasOwn(chartRow,hk)?chartRow[hk]:0; return Number.isFinite(v)&&v>=0&&v<=1?v:0; };
+    const pct=f=>num(Math.round(1000*f)/10)+"%";
+    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。セルの地色は参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度、下の帯はあなたの実際のレイズ割合です。セルを選ぶと内訳が出ます。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
+    const tabs=group("ポジション","fp-range-tabs");
+    for(const pos of OpenRange.POSITIONS){
+      tabs.append(btn(pos+"（"+num(data.positions[pos].opportunities)+"）",()=>{rangePos=pos;rangeCell=null;paint();},
+        {cls:"fp-button"+(pos===rangePos?" fp-primary":""),disabled:m.busy}));
+    }
+    panel.append(tabs);
+    if(!agg.opportunities){
+      panel.append(note(rangePos+"で、誰も参加していないポットで判断した記録はまだありません。"));
+    }else{
+      panel.append(el("p","fp-range-summary","機会 "+num(agg.opportunities)+"回　あなたのオープン "+pct(agg.raises/agg.opportunities)
+        +"　同じ配布ならチャートは約 "+pct(agg.expected/agg.opportunities)
+        +"　（レイズ "+num(agg.raises)+"・コール "+num(agg.calls)+"・フォールド "+num(agg.folds)+"）"));
+      const grid=el("div","fp-range-grid");
+      for(let i=0;i<13;i++) for(let j=0;j<13;j++){
+        const hk=i===j?RANKS[i]+RANKS[j]:(i<j?RANKS[i]+RANKS[j]+"s":RANKS[j]+RANKS[i]+"o");
+        const f=chartFreq(hk), cell=agg.cells[hk];
+        const b=el("button","fp-range-cell"+(rangeCell===hk?" fp-range-selected":""));
+        b.type="button";
+        b.style.background="rgba(20,71,49,"+(f*0.82).toFixed(3)+")";
+        b.style.color=f>=0.45?"#f5faf5":"var(--ink)";
+        b.append(el("span","fp-range-key",hk));
+        if(cell){
+          const track=el("span","fp-range-track"), fill=el("span","fp-range-fill");
+          fill.style.width=Math.round(100*cell.raise/cell.n)+"%";
+          track.append(fill); b.append(track);
+        }
+        b.setAttribute("aria-label",hk+" チャート "+pct(f)+(cell?" あなた "+num(cell.n)+"回中レイズ "+num(cell.raise)+"回":" まだ配られていません"));
+        b.onclick=()=>{rangeCell=rangeCell===hk?null:hk;paint();};
+        grid.append(b);
+      }
+      panel.append(grid);
+      if(rangeCell){
+        const cell=agg.cells[rangeCell];
+        panel.append(el("p","fp-range-detail",rangeCell+"　チャート "+pct(chartFreq(rangeCell))+"　あなた "
+          +(cell?num(cell.n)+"回中 レイズ "+num(cell.raise)+"・コール "+num(cell.call)+"・フォールド "+num(cell.fold)+"（レイズ "+pct(cell.raise/cell.n)+"）":"まだ配られていません")));
+      }
+    }
+    panel.append(note("集計 "+num(data.counted)+" ハンド／全記録 "+num(data.totalHands)+" ハンド（先にリンプやレイズがあって対象外 "+num(data.notFirstIn)+" ハンド）。チャートは 100 BB 前提の参考で、深い・浅いスタックの判断も混ざっています。"));
+    const nav=group("レンジ表の操作");
+    nav.append(btn("対局一覧",()=>command("lobby"),{id:"fpRangesBack",disabled:m.busy}));
+    panel.append(nav);
     return panel;
   }
   function historyPanel(m){
@@ -648,6 +703,7 @@ var FreePlayUI = (function(){
       const status=note("対局を読み込んでいます。");status.setAttribute("role","status");fragment.append(status);
     }else if(m.screen==="table" && m.session) fragment.append(liveTable(m));
     else if(m.screen==="review" && m.session) fragment.append(review(m));
+    else if(m.screen==="ranges" && m.ranges) fragment.append(rangesPanel(m));
     else fragment.append(lobby(m));
     root.replaceChildren(fragment);
     const page=[m.screen,m.session?.id,m.screen==="table"?m.table?.number:m.detail?.number].join("-");

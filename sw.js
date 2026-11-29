@@ -2,13 +2,13 @@
    been saved for an offline launch. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const RELEASE = 15;
+const RELEASE = 16;
 const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
   'stack-drills.js', 'comparison-ui.js', 'stats-analysis.js',
   'stats-analysis-ui.js', 'stats-analysis.css', 'offline-ready.js',
-  'free-play-engine.js', 'free-play-bots.js', 'free-play-review.js',
+  'free-play-engine.js', 'free-play-bots.js', 'free-play-review.js', 'open-range.js',
   'free-play-flop-data.js', 'free-play-flop-reference.js', 'free-play-river-reference.js',
   'free-play-postflop.js', 'free-play-review-worker.js', 'free-play-ui.js',
   'free-play.js', 'free-play.css',
