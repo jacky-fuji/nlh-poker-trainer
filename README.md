@@ -22,7 +22,7 @@ The trainer measures chips in big blinds (BB). It uses a 0.5BB small blind and a
 
 ## 対局（6人卓フリープレイ）
 
-「対局」からセッションを開始すると、自分と5人のCPUが1卓を囲みます。「効果音」をオンにすると、チェックのノック音、チップ音、自分の手番の通知音が鳴ります。設定は端末に保存され、機内でも使えます。各ハンドは全員100BB、ブラインドは0.5/1BB、レーキはゼロです。ボタンが1席ずつ移動し、精算した収支はセッションに累積します。フォールド後も同じ卓のCPUが最後までプレイします。「次のハンド」で次の配札に進みます。サイズ指定はそのストリートでの合計額を0.5BB刻みで入力します。
+「対局」からセッションを開始すると、自分と5人のCPUが1卓を囲みます。「効果音」をオンにすると、チェックのノック音、チップ音、自分の手番の通知音が鳴ります。設定は端末に保存され、オフラインでも使えます。各ハンドは全員100BB、ブラインドは0.5/1BB、レーキはゼロです。ボタンが1席ずつ移動し、精算した収支はセッションに累積します。フォールド後も同じ卓のCPUが最後までプレイします。「次のハンド」で次の配札に進みます。サイズ指定はそのストリートでの合計額を0.5BB刻みで入力します。
 
 - レギュラー、タイト、コーリングステーション、ルースアグレッシブ、トラッパーが対戦相手です。各CPUは自分の手札、公開ボード、アクションと残りスタックを使って判断します。
 - 気になるハンドに☆を付けておき、「一時停止」またはハンド完了後の「セッション終了」で振り返ります。自分のVPIP・PFR・3ベット、収支と対象件数、ポジション別の成績を確認できます（CPU各席の統計は表示されません）。ハンド履歴を1手ずつ再生し、自分の判断に直接移動できます。
@@ -51,7 +51,7 @@ See [docs/SOURCES.md](docs/SOURCES.md) for details.
 
 ## PWA / offline
 
-- **Before flying**, install or add the app to the home screen, open it from that icon while connected, and wait for **オフライン準備完了** in the header. You can close the app and launch it from that icon in airplane mode. If preparation fails, reconnect and use **再試行**.
+- **Before going offline**, install or add the app to the home screen, open it from that icon while connected, and wait for **オフライン準備完了** in the header. You can close the app and launch it from that icon without a connection. If preparation fails, reconnect and use **再試行**.
 - The service worker saves the UI, icons and every exercise bank together. It confirms that all files are present before the readiness message appears. A failed update leaves the previous installation available. Dealing, grading and hints run on the device.
 - Scores, analysis and math-hint preferences live in the browser's local storage and work offline. Analysis starts with answers graded in this release. Range edits last for the current session.
 
