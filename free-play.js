@@ -75,9 +75,9 @@ const FreePlay = (() => {
     const hero = finished.seats[0];
     const record = {sessionId:session.id, number:session.number, net:hero.stack - hero.start,
       position:hero.pos, cards:hero.cards, starred:session.starred,
-      // Match the table display: the hand's total pot, including any part
-      // later refunded as uncalled. Older records keep their contested pot.
-      pot:finished.result.pot + finished.result.refunds.reduce((a,b)=>a+b,0), ...session.live};
+      // The recorded pot is the contested pot (result.pot), matching the
+      // table display. Uncalled refunds were never part of a pot.
+      pot:finished.result.pot, ...session.live};
     session.net += record.net;
     session.completed++;
     return record;
@@ -236,18 +236,11 @@ const FreePlay = (() => {
     FreeEngine.act(hand, action);
     applySteps(hand);
     const record = capture(session, hand);
-    if (action.type === 'fold' && record) {
-      // Folding ends the hero's part in the hand: settle it and deal the
-      // next hand in the same commit, instead of making the player watch
-      // the CPUs finish and press Next. The folded hand is still recorded
-      // and can be reviewed from the history.
-      session.number += 1;
-      session.starred = false;
-      const upcoming = nextDeal(session.number, (hand.button + 1) % 6, hand.seats.map(s => s.stack));
-      const extra = capture(session, upcoming);
-      await save(session, previous, {completed:[record, extra].filter(Boolean)});
-      return;
-    }
+    // A fold is an ordinary action: the hand plays out to the end (the
+    // remaining CPUs finish it and the result is shown), and the player
+    // advances with Next. Settling a folded hand instantly and dealing
+    // the next one hid the rest of the hand and made the table's chip
+    // movement impossible to follow.
     await save(session, previous, {completed:record});
   }
 

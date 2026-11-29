@@ -148,10 +148,22 @@ function verifyArchive(snapshot) {
   assert.equal(hands.length, HANDS);
   assert.deepEqual(reports.map(r => r.number), hands.map(r => r.number));
   const results = {fold: 0, showdown: 0, sidePots: 0, refunds: 0, decisions: 0, covered: 0, withEV: 0, net: 0};
+  let prevFinal = null;
   for (const [index, row] of hands.entries()) {
     assert.equal(row.number, index + 1);
     assert.equal(row.initial.button, (hands[0].initial.button + index) % 6);
-    assert.deepEqual(row.initial.stacks, [200,200,200,200,200,200]);
+    if (!prevFinal) {
+      assert.deepEqual(row.initial.stacks, [200,200,200,200,200,200]);
+    } else {
+      // Stacks persist between hands (cash-game table): each deal starts
+      // from the previous hand's final stacks. A CPU who cannot post the
+      // big blind reloads to 200, and a busted hero rebuys to 200 (the
+      // harness advances via the rebuy button in that case).
+      const expected = prevFinal.slice();
+      for (let i = 1; i < 6; i++) if (expected[i] < 2) expected[i] = 200;
+      if (expected[0] < 2) expected[0] = 200;
+      assert.deepEqual(row.initial.stacks, expected, 'hand ' + row.number + ' must start from the previous final stacks');
+    }
     const hand = Engine.replay(row.initial, row.actions);
     const v = Engine.view(hand, 0);
     assert.equal(v.done, true);
@@ -159,7 +171,7 @@ function verifyArchive(snapshot) {
     assert.deepEqual(row.cards, v.seats[0].cards);
     assert.equal(row.net, v.seats[0].stack - v.seats[0].start);
     assert.equal(row.pot, v.result.pot);
-    assert.equal(sum(v.seats.map(s => s.stack)), 1200, 'chips must balance after every hand');
+    assert.equal(sum(v.seats.map(s => s.stack)), sum(row.initial.stacks), 'chips must balance after every hand');
     assert.equal(sum(v.seats.map(s => s.total)), sum(v.result.payouts) + sum(v.result.refunds));
     for (const seat of v.seats) assert.equal(seat.stack, seat.start - seat.total + v.result.payouts[seat.index] + v.result.refunds[seat.index]);
     for (const pot of v.result.pots) {
@@ -186,6 +198,7 @@ function verifyArchive(snapshot) {
     results.covered += report.coverage.compared;
     results.withEV += report.coverage.withEV;
     results.net += row.net;
+    prevFinal = v.seats.map(s => s.stack);
   }
   assert.equal(session.net, results.net);
   assert.ok(results.fold && results.showdown && results.decisions > 0);
@@ -206,7 +219,11 @@ async function reviewFirst(page, selected, checkBookmark = true) {
   assert.equal(last, selected.actions.length);
   assert.equal(await slider.inputValue(), '0');
   assert.deepEqual(await replay.locator('.fp-hero-cards .fp-card').allTextContents(), selected.cards);
-  assert.equal(await replay.locator('.fp-board .fp-card, .fp-shown-cards .fp-card').count(), 0);
+  assert.equal(await replay.locator('.fp-board .fp-card').count(), 0);
+  // Study replay reveals every seat's dealt cards from the first frame,
+  // including players who folded (owner-requested behaviour, PR #2). The
+  // live table still hides them until showdown; only the replay differs.
+  assert.equal(await replay.locator('.fp-shown-cards .fp-card').count(), 10);
   assert.ok(await page.locator('#fpReplayPrev').isDisabled());
   await page.locator('#fpReplayNext').click();
   assert.equal(await slider.inputValue(), '1');
@@ -216,10 +233,11 @@ async function reviewFirst(page, selected, checkBookmark = true) {
   assert.equal(Number(await slider.inputValue()), last);
   assert.ok(await page.locator('#fpReplayNext').isDisabled());
   const view = Engine.view(Engine.replay(selected.initial, selected.actions), 0);
+  const raw = Engine.replay(selected.initial, selected.actions);
   assert.deepEqual(await replay.locator('.fp-board .fp-card').allTextContents(), view.board);
-  for (const seat of view.seats.slice(1)) {
+  for (const seat of raw.seats.slice(1)) {
     assert.deepEqual(await replay.locator('[data-fp-seat="' + seat.index + '"] .fp-card').allTextContents(),
-      view.result.reason === 'showdown' && !seat.folded ? seat.cards : []);
+      seat.cards, 'study replay must show every dealt hand, folded or not');
   }
   const decision = page.locator('#fpPickDecision');
   if (await decision.isVisible()) {
