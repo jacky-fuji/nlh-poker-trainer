@@ -394,3 +394,16 @@ is specific to the update transition window.
   matched the in-page recomputation again, the toggle changed and
   restored a known cell's fill exactly, and both modes were screenshot-
   checked for legibility. No page errors.
+
+## Addendum — 2026-11-29 open-range deviation alerts (RELEASE 18)
+
+- **Owner feedback:** off-chart opens need a red warning, and missed
+  opens need an expression too. Cells now get a red inset frame when
+  the chart and the record disagree completely: chart 0% but raised at
+  least once (the fill also turns red in actual-fill mode), or chart
+  100% but never raised. Mixed-frequency chart cells never alert. The
+  tapped-cell detail spells the warning out in words.
+- **Browser smoke:** ten hands with a raise-every-first-in policy
+  produced three genuine off-chart opens (Q6o UTG, J6o CO, 64o BTN);
+  all three carried the red frame, the detail warning text matched,
+  and panel totals again matched the recomputation. No page errors.
