@@ -104,6 +104,7 @@ async function pageAt(context, site, errors, offline = false) {
 
 async function mutedSession(page) {
   assert.equal(await toggle(page).getAttribute('aria-pressed'), 'false');
+  assert.equal(await count(page), 0, 'opening the table lobby should be silent by default');
   await quiet(page, async () => {
     await page.locator('#fpStart').click();
     await tableReady(page);
@@ -133,7 +134,7 @@ async function mutedSession(page) {
   }, 'bookmark, passive refresh and replay');
 }
 
-async function audibleSession(page) {
+async function reachDecision(page) {
   // A BB walk may immediately finish a deal without a new hero turn. The
   // dealer rotates, so the following deal provides a decision in that case.
   for (let deals = 0; deals < 2 && await page.locator('#fpNext').isVisible(); deals++) {
@@ -142,8 +143,18 @@ async function audibleSession(page) {
   }
   const button = page.locator('#fpActions [data-fp-action="check"]:enabled, #fpActions [data-fp-action="call"]:enabled').first();
   await button.waitFor();
+  return button;
+}
+
+async function audibleSession(page) {
+  const button = await reachDecision(page);
   await page.waitForFunction(() => tableAudioProbe.starts.length > 0 && tableAudioProbe.finished());
   await audible(page, async () => { await button.click(); await tableReady(page); }, 'offline IndexedDB-committed decision');
+  await reachDecision(page);
+  await page.reload();
+  await ready(page);
+  return audible(page, async () => { await page.locator('#tab-play').click(); await tableReady(page); },
+    'reopening a saved hero turn');
 }
 
 // The real engine provides three legal, isolated decisions with known audio
@@ -151,7 +162,7 @@ async function audibleSession(page) {
 // count or action mix produced by the bots in a randomly dealt game.
 function installDecisions() {
   const session = {id: 'sound-acceptance', number: 1, completed: 0, net: 0, status: 'playing', starred: false};
-  let hand, sessionScreen, batch = false;
+  let hand, sessionScreen, scenario;
   const passive = () => {
     const legal = FreeEngine.legal(hand);
     FreeEngine.act(hand, {type: legal.call ? 'call' : 'check'});
@@ -161,7 +172,8 @@ function installDecisions() {
     act(action) {
       render(true);
       FreeEngine.act(hand, action);
-      if (batch) while (!hand.done && hand.actor !== 0) passive();
+      if (scenario === 'batch') while (!hand.done && hand.actor !== 0) passive();
+      if (scenario === 'raise') while (!hand.done && hand.actor !== 0) FreeEngine.act(hand, {type: 'fold'});
       render();
     },
     star() { session.starred = !session.starred; render(); }
@@ -172,7 +184,7 @@ function installDecisions() {
       profiles: [null, ...FreePlayBots.profiles]}, controls);
   }
   function load(kind) {
-    batch = kind === 'batch';
+    scenario = kind;
     const river = kind === 'check' || kind === 'chip';
     hand = FreeEngine.newHand({button: river ? 0 : 3, seed: 20261129, number: 1});
     if (river) {
@@ -190,18 +202,27 @@ function installDecisions() {
   window.soundCases = {load, render};
 }
 
-async function verifyCues(page) {
+async function verifyCues(page, reopenedTurn) {
   await page.evaluate(installDecisions);
   const load = kind => page.evaluate(kind => soundCases.load(kind), kind);
   const press = action => page.locator('#fpActions [data-fp-action="' + action + '"]').click();
   await load('turn');
   const turn = await audible(page, () => page.locator('#fpStart').click(), 'your turn');
+  assert.deepEqual(reopenedTurn, turn, 'a saved turn should alert once without replaying old actions');
   await load('check');
   const check = await audible(page, () => press('check'), 'check');
   await load('chip');
   const chip = await audible(page, () => press('call'), 'chips');
   assert.equal(new Set([check, chip, turn].map(tone => JSON.stringify(tone))).size, 3,
     'check, chips and own turn must sound distinct');
+  await load('raise');
+  await quiet(page, async () => {
+    await press('raise');
+    await page.locator('#fpRaisePresets [data-fp-preset="2.5"]').click();
+  }, 'previewing a raise size');
+  assert.deepEqual(await audible(page, () => page.locator('#fpSubmitRaise').click(), 'confirmed raise'), chip);
+  await load('chip');
+  await quiet(page, () => press('fold'), 'fold ending the hand');
 
   await load('batch');
   const many = await audible(page, () => press('call'), 'hero and CPU street');
@@ -236,8 +257,8 @@ async function main() {
     await tableReady(page);
     assert.equal(await toggle(page).getAttribute('aria-pressed'), 'true', 'enabled preference survived a cold offline launch');
     assert.equal(await count(page), 0, 'reopening the completed hand must be silent');
-    await audibleSession(page);
-    const output = await verifyCues(page);
+    const reopenedTurn = await audibleSession(page);
+    const output = await verifyCues(page, reopenedTurn);
     await page.reload();
     await ready(page);
     await page.locator('#tab-play').click();
