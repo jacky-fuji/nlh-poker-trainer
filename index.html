@@ -67,11 +67,11 @@ p{margin:0 0 10px}
 /* setting rows */
 .setrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
 .setrow .lab{font-size:.8rem;font-weight:700;color:var(--muted);width:100%}
-.practice-selectors{display:grid;grid-template-columns:minmax(98px,2fr) minmax(155px,3.25fr);align-items:end;gap:8px;margin:5px 0 8px}
+.practice-selectors{display:grid;grid-template-columns:1fr;align-items:end;gap:6px;margin:5px 0 8px}
 .selector-label{display:block;margin:0 0 2px;font-size:.76rem;font-weight:700;color:var(--muted)}
 .practice-selectors .seg{display:grid;gap:2px;padding:2px;background:var(--surface2);border:1px solid var(--line);border-radius:10px}
 .practice-selectors #segFormat{grid-template-columns:repeat(2,minmax(44px,1fr))}
-.practice-selectors #segMode{grid-template-columns:minmax(44px,.85fr) minmax(58px,1.1fr) minmax(44px,1fr)}
+.practice-selectors #segMode{grid-template-columns:repeat(4,minmax(0,1fr))}
 .practice-selectors .seg button{min-height:44px;min-width:0;padding:3px 1px;border:0;border-radius:7px;background:transparent;font-size:.88rem;white-space:nowrap}
 .practice-selectors .seg button[aria-pressed="true"]{background:var(--felt);color:white}
 .rfi-deal[hidden]{display:none}
@@ -98,6 +98,12 @@ p{margin:0 0 10px}
 .felt-oval{position:absolute;inset:9% 6% 8%;background:radial-gradient(ellipse at 50% 40%,#215c45,#124332 78%);
   border:5px solid #896a46;border-radius:50%;box-shadow:inset 0 0 0 1px #bd9b65,0 2px 6px #071c14}
 .felt-oval::after{content:"";position:absolute;inset:5px;border:1px solid rgba(233,224,171,.22);border-radius:50%;pointer-events:none}
+@media(max-height:640px){
+  .practice-selectors .selector-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .practice-selectors{gap:4px;margin:3px 0 6px}
+  .practice-selectors .seg{padding:1px}
+  .oval-wrap{height:clamp(158px,min(68vw,26vh),330px)}
+}
 .center-info{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;z-index:1}
 .boardrow{display:flex;gap:4px;justify-content:center;margin:2px 0}
 .boardrow:empty{display:none}
@@ -380,6 +386,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
           <button data-m="rfi" aria-pressed="true">RFI</button>
           <button data-m="flop" aria-pressed="false">フロップ</button>
           <button data-m="compare" aria-pressed="false" aria-label="比較ドリル">比較</button>
+          <button data-m="vsopen" aria-pressed="false">対オープン</button>
         </div>
       </div>
     </div>
@@ -625,11 +632,12 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <li><span class="tag">照合資料</span>GTO Mentor の100bb 6-maxチャートでは UTG 17% / BTN 35.1%、BTNの87oはレイズ10%と、主資料とは数値が割れます。ソルバーの前提（レーキ設定やゲームツリー）が違えば解も変わるためで、本アプリは混在を避けて Sharkling に統一しています。</li>
         <li><span class="tag">RFIの前提</span>開始時の有効スタックは100BB。練習のオープンサイズは通常2.5BB、SBは3BBです。サイズを変えても同じ掲載レンジでアクションを採点します。</li>
         <li><span class="tag">SBのリンプ</span>Sharklingの6-max SBはレイズ頻度のみ掲載しています。練習では「レイズ」と「レイズしない（リンプまたはフォールド）」の2択です。PokerMadmanの9-max SBはレイズ／フォールドのチャートです。</li>
+        <li><span class="tag">対オープン</span><strong>Pokalab の自社プリフロップ・ソルバー</strong>（6-max・100BB、GGレーキ5%・10BBキャップ、オープン2.5BB／SBは3BB）。誰か1人がオープンし、ヒーローまで全員フォールドした15マッチアップについて、フォールド／コール／3ベットの頻度を出典の解のまま採用しています。このツリーでは MP・CO にコールがなく（3ベットかフォールド）、BTN・SBのコールも約5%までで、広くコールするのは BB だけです。3ベットのサイズは BTN 7.5BB／SB 12BB／BB 13BB（対SBオープンでは9BB）で、サイズの採点はせずアクションだけを採点します。RFIの主資料（Sharkling）とは別ツリーのため、オープン率などの数値は資料ごとに完結させ、混ぜていません。</li>
         <li><span class="tag">対象範囲</span>プリフロップは6-max・9-maxのRFIを扱います。フロップのコールとフォールドは指定された手札での期待値を比べて採点し、ベットサイズは設問で指定した方針に合うかを採点します。</li>
         <li><span class="tag">比較ドリル</span>BTN対BBは開始ポット12BB、SPR 1・4・8で、チェックとオールインに絞ったゲームを解いています。スタック・ポット問題では各席の拠出額と獲得資格から計算し、EQTを使う問題は前提値を明記します。</li>
         <li><span class="tag">セル編集</span>レンジ表であなたが編集した頻度は、出典値に対するあなた自身の調整として金枠で表示され、練習の判定にも反映されます。</li>
       </ul>
-      <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。</p>
+      <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。対オープン：Pokalab（pokalab.com/strategy の公開ツリー）。取得日：2026-11-29。</p>
     </div>
 
     <div class="lcard">
@@ -669,6 +677,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 </div>
 
 <script src="flop-matchups.js"></script>
+<script src="vs-open-data.js"></script>
 <script src="position-solutions.js"></script>
 <script src="stack-drills.js"></script>
 <script src="comparison-ui.js"></script>
@@ -1018,7 +1027,9 @@ function renderMathHints(){
   var detail=metrics && spot.showdown ? "ターン・リバーの全 "+spot.showdown.runouts+" 通りでのポットの取り分。引き分けは勝者の人数で等分します。" : "";
   var visible=paintMathHints(answered?"feedbackHints":"questionHints",metrics,detail);
   var note="";
-  if(cur.mode==="rfi"){
+  if(cur.mode==="vsopen"){
+    note="対オープンでは、チャートの頻度そのものが答えです。数値ヒント（ポットオッズ・EQT・EV）はフロップのコール問題で使います。";
+  }else if(cur.mode==="rfi"){
     note="RFIではオープン頻度を学びます。数値のヒントはフロップのコール問題や、比較ドリルのBTN対BBで確認できます。";
   }else if(!metrics){
     note="ここではチェックを受けてベットサイズを選びます。計算ヒントはコール額と相手の手を指定した問題で使えます。";
@@ -1157,6 +1168,25 @@ function nextRfiQuestion(){
   return {mode:"rfi",deal:"cycle",heroPos:spot.pos,hk:spot.hk,cards:dealHandClass(spot.hk),
     cycleStep:cycle.step,cycleTotal:cycle.total};
 }
+/* ---- vs-open drill: one opener, everyone else folded, hero responds.
+   Matchups are uniform; the hand class is dealt combo-weighted so the
+   drill sees pairs / suited / offsuit at their real frequencies. ---- */
+function nextVsOpenQuestion(){
+  var keys=VsOpen.keys();
+  var key=keys[Math.floor(Math.random()*keys.length)];
+  var s=VsOpen.spot(key);
+  var bag=[];
+  ALL_HANDS.forEach(function(hk){ var n=hk.length===2?6:(hk[2]==="s"?4:12); for(var i=0;i<n;i++) bag.push(hk); });
+  var hk=bag[Math.floor(Math.random()*bag.length)];
+  return {mode:"vsopen",vsKey:key,heroPos:s.hero,opener:s.opener,hk:hk,cards:dealHandClass(hk)};
+}
+function vsCallCost(){ var s=VsOpen.spot(cur.vsKey); return s.openTo-postedBlind(cur.heroPos); }
+function vsAgg(key){
+  var s=VsOpen.spot(key), t=0, f=0, c=0, r=0;
+  Object.keys(s.hands).forEach(function(hk){ var h=s.hands[hk], n=hk.length===2?6:(hk[2]==="s"?4:12);
+    t+=n; f+=n*h.fold; c+=n*h.call; r+=n*h.raise; });
+  return {fold:f/t, call:c/t, raise:r/t};
+}
 function newQuestion(){
   answered=false;
   $("feedback").className="feedback";
@@ -1189,6 +1219,8 @@ function newQuestion(){
     if(mode==="flop"){
       var spot=drawFlopSpot();
       cur={mode:"flop",spot:spot,heroPos:spot.heroPos||"BTN",hk:handKeyFromCards(spot.hero[0],spot.hero[1]),cards:spot.hero.slice()};
+    }else if(mode==="vsopen"){
+      cur=nextVsOpenQuestion();
     }else{
       cur=nextRfiQuestion();
     }
@@ -1254,6 +1286,12 @@ function seatCoords(){
 function seatState(p){
   var pos=FORMATS[state.format].positions;
   if(p===cur.heroPos) return {cls:"hero",status:"あなたの番"};
+  if(cur.mode==="vsopen"){
+    var voi=pos.indexOf(cur.opener), vhi=pos.indexOf(cur.heroPos), vi=pos.indexOf(p);
+    if(p===cur.opener){ var vs=VsOpen.spot(cur.vsKey); return {cls:"villain",status:"レイズ "+vs.openTo+"BB",betBB:vs.openTo}; }
+    if(vi<voi||(vi>voi&&vi<vhi)) return {cls:"folded",status:"フォールド"};
+    return {cls:"",status:""};
+  }
   if(cur.mode==="flop"){
     /* Every seat that acts before the hero on this street has a
        determined action in streetActions; seats not listed folded
@@ -1276,7 +1314,10 @@ function renderSeats(){
   $("ovalWrap").classList.toggle("nine",pos.length===9);
   pos.forEach(function(p){
     var c=coords[p], st=seatState(p), stack=(cur.stacks&&cur.stacks[p])||100;
-    var behindBB=stack-(cur.mode==="rfi"?postedBlind(p):0);
+    var committedBB=postedBlind(p);
+    if(cur.mode==="vsopen"&&p===cur.opener) committedBB=VsOpen.spot(cur.vsKey).openTo;
+    else if(cur.mode!=="rfi"&&cur.mode!=="vsopen") committedBB=0;
+    var behindBB=stack-committedBB;
     html+='<div class="pseat '+st.cls+'" style="left:'+c.x.toFixed(1)+'%;top:'+c.y.toFixed(1)+'%">'+
       '<div class="pinfo"><span class="ppos">'+p+(p===cur.heroPos?'<span class="seat-owner">（あなた）</span>':"")+'</span>'+
       '<span class="pstack">'+behindBB+'BB</span></div>'+
@@ -1304,6 +1345,14 @@ function renderActionHistory(){
       parts.push(a.pos+" "+ACTION_HISTORY_JP[a.action]+(a.amountBB?" "+a.amountBB+"BB":""));
     });
     if(folds.length) parts.push(folds.join("・")+" フォールド");
+  }else if(cur.mode==="vsopen"){
+    var vpos=FORMATS[state.format].positions, voi2=vpos.indexOf(cur.opener), vhi2=vpos.indexOf(cur.heroPos);
+    if(voi2===1) parts.push(vpos[0]+" フォールド");
+    if(voi2>1) parts.push(vpos[0]+"〜"+vpos[voi2-1]+"の"+voi2+"人がフォールド");
+    parts.push(cur.opener+" レイズ "+VsOpen.spot(cur.vsKey).openTo+"BB");
+    var between=vpos.slice(voi2+1,vhi2);
+    if(between.length===1) parts.push(between[0]+" フォールド");
+    if(between.length>1) parts.push(between[0]+"〜"+between[between.length-1]+"の"+between.length+"人がフォールド");
   }else{
     var pos=FORMATS[state.format].positions, hi=pos.indexOf(cur.heroPos);
     if(hi===1) parts.push(pos[0]+" フォールド");
@@ -1335,6 +1384,16 @@ function renderQuestion(){
     meta.push("有効スタック："+spot.stackBB+"BB");
     meta.push("ポット："+cp+"BB"+(callAmt?" ／ コール額："+callAmt+"BB":""));
     meta.push("フロップ開始時SPR："+spr);
+  }else if(cur.mode==="vsopen"){
+    var vs=VsOpen.spot(cur.vsKey);
+    $("sizeNote").textContent="出典：Pokalabの自社ソルバー（6-max・100BB、GGレーキ5%・10BBキャップ）。オープンは2.5BB（SBは3BB）、3ベットは合計"+vs.threeBetTo+"BBです。"+(vs.hasCall?"":"この席にはコールがなく、3ベットかフォールドの二択です。");
+    meta.push("プリフロップ");
+    meta.push("あなた："+cur.heroPos);
+    meta.push(cur.opener+" が "+vs.openTo+"BB にオープン（このツリーでのオープン率 "+VSOPEN_OPEN_PCT[cur.opener]+"%）");
+    meta.push("ポット："+(1.5+vs.openTo)+"BB");
+    meta.push("コール額："+vsCallCost()+"BB");
+    meta.push("3ベット：合計 "+vs.threeBetTo+"BB");
+    meta.push("開始時の有効スタック：100BB");
   }else{
     $("sizeNote").textContent=premiseNoteText();
     meta.push("プリフロップ");
@@ -1355,7 +1414,7 @@ function renderQuestion(){
   }else{
     $("boardLabel").textContent=cur.deal==="review"?"プリフロップ・復習":"プリフロップ";
     $("boardRow").innerHTML="";
-    $("potLine").textContent="ポット "+blindPot()+"BB";
+    $("potLine").textContent="ポット "+(blindPot()+(cur.mode==="vsopen"?VsOpen.spot(cur.vsKey).openTo:0))+"BB";
   }
   var cards=cur.cards;
   if(!cards){ /* review item without stored cards: synthesize display from hk */
@@ -1365,7 +1424,7 @@ function renderQuestion(){
   $("heroCards").innerHTML=cards.map(function(c){var p=parseCard(c);return cardHTML(p.rank,p.suit);}).join("");
   $("heroLabel").innerHTML='あなた <b>'+cur.heroPos+'</b><span class="hand-class">'+cur.hk+'</span>';
   renderActionHistory();
-  $("rangeToggle").hidden=cur.mode!=="rfi";
+  $("rangeToggle").hidden=cur.mode!=="rfi"&&cur.mode!=="vsopen";
   renderMathHints();
   /* actions */
   var ar=$("actionRow"), sr=$("sizeRow");
@@ -1399,6 +1458,14 @@ function renderQuestion(){
       '<button class="a-raise" data-a="raise">レイズ<span class="sub">額の確認のみ</span></button>'+
       '<button class="a-allin" data-a="allin">オールイン<span class="sub">額の確認のみ</span></button>';
     bindActions();
+  }else if(cur.mode==="vsopen"){
+    var vs2=VsOpen.spot(cur.vsKey);
+    $("qText").textContent=cur.opener+" が "+vs2.openTo+"BB にオープン。あなたのアクションは？";
+    ar.className="actions";
+    ar.innerHTML='<button class="a-fold" data-a="fold">フォールド</button>'+
+      (vs2.hasCall?'<button class="a-call" data-a="call">コール<span class="sub">追加 '+vsCallCost()+'BB</span></button>':"")+
+      '<button class="a-raise" data-a="raise">3ベット<span class="sub">合計 '+vs2.threeBetTo+'BB</span></button>';
+    bindActions();
   }else{
     var raiseButton='<button class="a-raise" data-a="raise">レイズ<span class="sub">額を選ぶ</span></button>';
     if(raiseOnlySb(cur.heroPos)){
@@ -1428,7 +1495,7 @@ function bindActions(){
   var btns=$("actionRow").querySelectorAll("button");
   btns.forEach(function(b){ b.onclick=function(){
     var a=b.getAttribute("data-a");
-    if(a==="raise") startRaise(); else answer(a);
+    if(a==="raise"){ if(cur.mode==="vsopen") answer("raise",VsOpen.spot(cur.vsKey).threeBetTo); else startRaise(); } else answer(a);
   }; });
 }
 /* Raise is a two-step choice: pick the action, then the amount. */
@@ -1479,6 +1546,7 @@ $("cancelRaise").onclick=function(){
   $("actionRow").querySelector('[data-a="raise"]')?.focus?.();
 };
 function freqsForCurrent(){
+  if(cur.mode==="vsopen") return VsOpen.freqs(cur.vsKey,cur.hk);
   var f=getFreq(cur.hk,cur.heroPos);
   if(raiseOnlySb(cur.heroPos)) return {raise:f,nonraise:1-f};
   return {raise:f,call:0,fold:1-f,allin:0};
@@ -1502,7 +1570,23 @@ function collapseInlineRange(){
   $("rangeToggle").setAttribute("aria-expanded","false");
   $("rangeChev").textContent="▾";
 }
+function renderVsOpenInlineRange(){
+  var s=VsOpen.spot(cur.vsKey), grid=$("inlineGrid"), html="";
+  for(var i=0;i<13;i++)for(var j=0;j<13;j++){
+    var hk= i===j?RANKS[i]+RANKS[j] : i<j?RANKS[i]+RANKS[j]+"s" : RANKS[j]+RANKS[i]+"o";
+    var h=s.hands[hk], r=Math.round(h.raise*100), c=Math.round(h.call*100);
+    var bg="linear-gradient(90deg, #1d9e63 0%,"+"#1d9e63 "+r+"%, #3f8fbf "+r+"%, #3f8fbf "+(r+c)+"%, #26332a "+(r+c)+"%, #26332a 100%)";
+    html+='<div class="cell'+(i===j?" pair":"")+(hk===cur.hk?" hl":"")+'" title="'+hk+" 3ベット "+r+"%／コール "+c+"%／フォールド "+Math.round(h.fold*100)+'%" style="background:'+bg+';color:#e6efe6">'+hk+'</div>';
+  }
+  grid.innerHTML=html;
+  var mine=VsOpen.freqs(cur.vsKey,cur.hk), agg=vsAgg(cur.vsKey);
+  function pc(x){ return Math.round(x*100); }
+  var comp="3ベット "+pc(mine.raise)+"%"; if(s.hasCall) comp+="／コール "+pc(mine.call)+"%"; comp+="／フォールド "+pc(mine.fold)+"%";
+  var all="3ベット "+pc(agg.raise)+"%"; if(s.hasCall) all+="／コール "+pc(agg.call)+"%"; all+="／フォールド "+pc(agg.fold)+"%";
+  $("inlineRangeNote").innerHTML="<strong>"+cur.heroPos+" vs "+cur.opener+" オープン "+s.openTo+"BB</strong>（出典：Pokalab 自社ソルバー、6-max 100BB）。金枠があなたのハンド <strong>"+cur.hk+"</strong>："+comp+"。このマッチアップ全体では "+all+"（コンボ換算）です。緑＝3ベット／青＝コール／暗色＝フォールドの割合でセルを塗っています。";
+}
 function renderInlineRange(){
+  if(cur.mode==="vsopen"){ renderVsOpenInlineRange(); return; }
   var pos=cur.heroPos, grid=$("inlineGrid"), html="";
   for(var i=0;i<13;i++)for(var j=0;j<13;j++){
     var hk= i===j?RANKS[i]+RANKS[j] : i<j?RANKS[i]+RANKS[j]+"s" : RANKS[j]+RANKS[i]+"o";
@@ -1720,6 +1804,7 @@ function answer(a,sizeVal){
   sbtns.forEach(function(b){b.disabled=true;});
   $("raiseHint").style.display="none";
   if(cur.mode==="flop"){ $("sizeRow").style.display="none"; flopAnswer(a); return; }
+  if(cur.mode==="vsopen"){ vsOpenAnswer(a); return; }
   var freqs=freqsForCurrent(), j=judge(a,freqs);
   var edited=custom.hasOwnProperty(state.format+"|"+cur.heroPos+"|"+cur.hk);
   var sub="出典："+srcLabel()+" "+cur.heroPos+" RFI（100BB）"+(edited?" ※このハンドはセル編集で出典値から変更されています":"");
@@ -1728,6 +1813,44 @@ function answer(a,sizeVal){
   const analysisEntry = {kind:"rfi", format:state.format, deal:cur.deal || "random",
     pos:cur.heroPos, hk:cur.hk, action:a, raiseFreq:freqs.raise};
   recordResult(j.ok, cur.heroPos, () => showFeedback(a,freqs,j,buildRfiExplain(a,sizeVal),sub), miss, analysisEntry);
+}
+/* Spot-specific feedback for the vs-open drill, built only from this
+   tree's own numbers: the hand's mix, the opener's width in the same
+   tree, the same opener answered from the BB, and the suited
+   counterpart in the same matchup. */
+function buildVsOpenExplain(picked,freqs){
+  var hk=cur.hk, hero=cur.heroPos, opener=cur.opener, s=VsOpen.spot(cur.vsKey);
+  function pc(x){ return Math.round(x*100); }
+  var comp=["3ベット "+pc(freqs.raise)+"%"];
+  if(s.hasCall) comp.push("コール "+pc(freqs.call)+"%");
+  comp.push("フォールド "+pc(freqs.fold)+"%");
+  var parts=[hk+" は "+hero+" から（"+opener+" の "+s.openTo+"BB オープンに対して）"+comp.join("／")+" です。"];
+  parts.push(opener+" のオープン率は "+VSOPEN_OPEN_PCT[opener]+"%（このツリーの解）で、"+hero+" の3ベットは合計 "+s.threeBetTo+"BB です。");
+  if(!s.hasCall){
+    var behind=positionsBehind(hero);
+    parts.push("このツリーでは "+hero+" にコールがありません。後ろに "+behind.join("・")+" が残り、コールするとスクイーズや多人数ポットの対象になるため、続けるハンドは3ベットに寄せた解になっています。");
+  }else if(hero!=="BB"){
+    var bb=vsAgg("BB vs "+opener);
+    parts.push("同じ "+opener+" オープンへの BB のコールは "+pc(bb.call)+"% あります。"+hero+" は後ろにブラインドが残る分、コールが絞られます。");
+  }else{
+    var agg=vsAgg(cur.vsKey);
+    parts.push("BB はポットに1BBを出していてアクションを閉じられるため、このマッチアップ全体では "+pc(agg.call+agg.raise)+"% のハンドで続けます（コール "+pc(agg.call)+"%／3ベット "+pc(agg.raise)+"%）。");
+  }
+  if(hk.length===3){
+    var alt=hk.slice(0,2)+(hk[2]==="s"?"o":"s"), af=VsOpen.freqs(cur.vsKey,alt);
+    if(af&&(af.raise>freqs.raise+0.2||(s.hasCall&&af.call>freqs.call+0.2))){
+      var acomp=["3ベット "+pc(af.raise)+"%"]; if(s.hasCall) acomp.push("コール "+pc(af.call)+"%");
+      parts.push((hk[2]==="s"?"オフスート":"スーテッド")+"版の "+alt+" は "+acomp.join("／")+" と、こちらより広く続けます。");
+    }
+  }
+  return parts.join("");
+}
+function vsOpenAnswer(a){
+  var freqs=freqsForCurrent(), j=judge(a,freqs);
+  var s=VsOpen.spot(cur.vsKey);
+  var sub="出典：Pokalab 自社ソルバー 6-max 100BB（GGレーキ5%・10BBキャップ） "+cur.heroPos+" vs "+cur.opener+" オープン "+s.openTo+"BB";
+  const analysisEntry = {kind:"vsopen", format:"6max", pos:cur.heroPos, opener:cur.opener, hk:cur.hk, action:a};
+  recordResult(j.ok, "対オープン", function(){ showFeedback(a,freqs,j,buildVsOpenExplain(a,freqs),sub); }, null, analysisEntry);
 }
 function flopAnswer(a){
   var spot=cur.spot, metrics=flopCallMetrics(spot);
@@ -1918,6 +2041,7 @@ function segSet(id,attr,val){
 }
 segWire("segFormat","data-f",function(v){
   state.format=v; state.review=false;
+  if(state.mode==="vsopen"&&v!=="6max"){ state.mode="rfi"; segSet("segMode","data-m","rfi"); }
   if(cur.mode!=="compare") newQuestion();
   renderRange();
 });

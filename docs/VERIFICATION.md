@@ -434,3 +434,36 @@ is specific to the update transition window.
   flopCallMetrics and the verdict agrees with them. Suite 91/91.
   A browser pass on the same spot confirmed the rendered figures
   (32.9% / 37.5% / −2.19 BB) with no page errors.
+
+## Addendum — 2026-11-29 vs-open drill (RELEASE 21)
+
+- **Owner request:** a drill for facing a single open raise (fold /
+  call / 3-bet), modelled on a preflop trainer app he screenshotted,
+  after a data-source investigation he approved first.
+- **Source:** Pokalab's own preflop solver tree (6-max, 100BB, GG
+  rake 5% capped at 10BB, opens 2.5BB / SB 3BB), retrieved from the
+  public bundle files behind pokalab.com/strategy — no account was
+  needed. Extraction method, cross-checks and the rejected
+  alternatives (HoldemPro as primary, the NL50 PDF tree) are recorded
+  in research/vs-open/SOURCING.md (local archive). Extracted
+  aggregates reproduce the app's displayed values exactly for
+  BTN vs CO, SB vs BTN and BB vs BTN, and sit within 0.5pt of the
+  NL50 PDF tree for all five BB matchups.
+- **Tree fact that shapes the drill:** MP and CO have no call action
+  (3-bet to 7.5BB or fold); BTN/SB flat about 5%; the BB defends
+  wide. The drill offers exactly the actions the tree has.
+- **Tests:** five new unit tests pin the 15 matchups (row sums,
+  aggregates vs the verified values, AA/72o extremes, call-option
+  presence, 3-bet sizes, opener widths) and three drill flows
+  (BTN call graded ◎, MP no-call button, BB 3-bet). Suite 96/96.
+  Verifiers: mobile layout (after the selector rework below),
+  RFI sources, equity, position solutions, free-play sample and
+  storage all pass.
+- **Layout:** a fourth mode button no longer fits the side-by-side
+  selector row at phone widths, so the format and mode selectors now
+  stack full-width. The mobile-layout verifier's same-row assertion
+  was replaced with per-row alignment plus a no-clipped-label check.
+  At heights ≤640px the selector labels are visually hidden and the
+  table's vh factor drops (32→26, floor 158px) so the 320×568 fit
+  the owner requires still holds; the cascade order of that media
+  query matters (it must follow the base .oval-wrap rule).
