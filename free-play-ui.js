@@ -524,7 +524,7 @@ var FreePlayUI = (function(){
     const chartRow=data.chart?.[rangePos];
     const chartFreq=hk=>{ const v=chartRow && Object.hasOwn(chartRow,hk)?chartRow[hk]:0; return Number.isFinite(v)&&v>=0&&v<=1?v:0; };
     const pct=f=>num(Math.round(1000*f)/10)+"%";
-    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。塗りつぶしと罫線で2つの頻度を重ねています（初期表示は 塗り＝あなたの実際のレイズ割合（オレンジ）、罫線＝参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度）。ボタンで塗りつぶしを切り替えられます。セルの右下の小さい数字は配られた回数、セルを選ぶと内訳が出ます。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
+    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。塗りつぶしと罫線で2つの頻度を重ねています（初期表示は 塗り＝あなたの実際のレイズ割合（オレンジ）、罫線＝参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度）。ボタンで塗りつぶしを切り替えられます。セルの右下の小さい数字は配られた回数、セルを選ぶと内訳が出ます。赤い内枠は大きな食い違いの警告です（チャート0%なのにオープンした手は塗りも赤くなります／チャート100%なのに一度もオープンしていない手）。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
     const fillTabs=group("塗りつぶしの切り替え","fp-range-tabs");
     fillTabs.append(btn("塗り：あなたの実績",()=>{rangeFill="actual";paint();},{cls:"fp-button"+(rangeFill==="actual"?" fp-primary":""),disabled:m.busy}),
       btn("塗り：GTOチャート",()=>{rangeFill="chart";paint();},{cls:"fp-button"+(rangeFill==="chart"?" fp-primary":""),disabled:m.busy}));
@@ -546,13 +546,17 @@ var FreePlayUI = (function(){
         const hk=i===j?RANKS[i]+RANKS[j]:(i<j?RANKS[i]+RANKS[j]+"s":RANKS[j]+RANKS[i]+"o");
         const f=chartFreq(hk), cell=agg.cells[hk];
         const actual=cell?cell.raise/cell.n:null;
+        const dev=cell?(f===0&&cell.raise>0?"over":(f===1&&cell.raise===0?"missed":null)):null;
         const fillF=rangeFill==="actual"?(actual??0):f;
         const lineF=rangeFill==="actual"?f:actual;
         const b=el("button","fp-range-cell"+(rangeCell===hk?" fp-range-selected":""));
         b.type="button";
-        b.style.background=rangeFill==="actual"
-          ? "rgba(224,123,42,"+(fillF*0.92).toFixed(3)+")"
-          : "rgba(20,71,49,"+(fillF*0.82).toFixed(3)+")";
+        b.style.background=dev==="over"&&rangeFill==="actual"
+          ? "rgba(212,58,47,"+Math.max(0.35,fillF*0.92).toFixed(3)+")"
+          : rangeFill==="actual"
+            ? "rgba(224,123,42,"+(fillF*0.92).toFixed(3)+")"
+            : "rgba(20,71,49,"+(fillF*0.82).toFixed(3)+")";
+        if(dev) b.style.boxShadow="inset 0 0 0 2px rgba(212,58,47,.95)";
         if(lineF===null) b.style.border="1px solid var(--line)";
         else b.style.border=(lineF>=0.99?3:lineF>0?2:1)+"px solid "
           +(rangeFill==="actual"
@@ -567,9 +571,13 @@ var FreePlayUI = (function(){
       }
       panel.append(grid);
       if(rangeCell){
-        const cell=agg.cells[rangeCell];
-        panel.append(el("p","fp-range-detail",rangeCell+"　チャート "+pct(chartFreq(rangeCell))+"　あなた "
-          +(cell?num(cell.n)+"回中 レイズ "+num(cell.raise)+"・コール "+num(cell.call)+"・フォールド "+num(cell.fold)+"（レイズ "+pct(cell.raise/cell.n)+"）":"まだ配られていません")));
+        const cell=agg.cells[rangeCell], cf=chartFreq(rangeCell);
+        const dev=cell?(cf===0&&cell.raise>0?"over":(cf===1&&cell.raise===0?"missed":null)):null;
+        const warn=dev==="over"?"⚠ チャートでは範囲外（0%）ですがオープンしています。"
+          : dev==="missed"?"⚠ チャートでは常にオープン（100%）ですが、まだオープンしていません。":"";
+        panel.append(el("p","fp-range-detail",rangeCell+"　チャート "+pct(cf)+"　あなた "
+          +(cell?num(cell.n)+"回中 レイズ "+num(cell.raise)+"・コール "+num(cell.call)+"・フォールド "+num(cell.fold)+"（レイズ "+pct(cell.raise/cell.n)+"）":"まだ配られていません")
+          +(warn?"　"+warn:"")));
       }
     }
     panel.append(note("集計 "+num(data.counted)+" ハンド／全記録 "+num(data.totalHands)+" ハンド（先にリンプやレイズがあって対象外 "+num(data.notFirstIn)+" ハンド）。チャートは 100 BB 前提の参考で、深い・浅いスタックの判断も混ざっています。"));
