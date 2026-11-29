@@ -203,17 +203,42 @@ var FreePlayUI = (function(){
       const status=s.sittingOut?"離席":s.folded?"フォールド":s.allIn && !v.done?"全額":active?"手番":"";
       const desc=[index===0?"あなた":(latest.profiles?.[index]?.label||"CPU"),s.pos, "残り "+bb(s.stack)];
       if(status) desc.push(status);
-      if(s.streetBet && !v.done) desc.push("このストリートに "+bb(s.streetBet)+" 拠出");
+      if(s.streetBet && !v.done) desc.push("このストリートに出しているチップ "+bb(s.streetBet));
       li.setAttribute("aria-label",desc.join("、"));
       li.append(p,el("span","fp-stack",bb(s.stack)));
       if(s.sittingOut || s.folded || s.allIn && !v.done) li.append(el("small","fp-seat-state",status));
-      else if(s.streetBet && !v.done) li.append(el("small","fp-seat-state","投入 "+bb(s.streetBet)));
       // The controller only ever puts cards in a seat when they are public
       // (showdown) or when the frame is a study replay with all cards known.
       if(index!==0 && s.cards?.length)
         li.append(cards(s.cards,"fp-shown-cards"));
       seatList.append(li);
     });
+    // Chips in front of each seat for this street's bets, so who bet what
+    // is visible at a glance. The latest action also gets its plain name
+    // (ベット / レイズ / コール / チェック / オールイン) as a badge.
+    const bets=el("div","fp-bets");
+    if(!v.done){
+      const lastBySeat=new Map(); let latestSeat=-1, latestEvent=null;
+      for(const e of v.history){
+        if(e.street!==v.street || e.seat==null) continue;
+        if(["raise","call","check"].includes(e.type)){ lastBySeat.set(e.seat,e); latestSeat=e.seat; latestEvent=e; }
+      }
+      const word=e=>e.type==="raise"?(e.opening?"ベット":"レイズ"):e.type==="call"?(e.allIn?"オールイン":"コール"):"チェック";
+      v.seats.forEach((s,index)=>{
+        if(s.folded || s.sittingOut) return;
+        const ev=lastBySeat.get(index);
+        if(s.streetBet>0){
+          const chip=el("div","fp-bet fp-bet-"+index+(index===latestSeat?" fp-bet-latest":""));
+          chip.append(el("span","fp-chip"),el("span","fp-bet-amount",bb(s.streetBet)));
+          if(index===latestSeat && ev) chip.append(el("span","fp-bet-action",word(ev)));
+          bets.append(chip);
+        }else if(index===latestSeat && ev && ev.type==="check"){
+          const chip=el("div","fp-bet fp-bet-"+index+" fp-bet-latest");
+          chip.append(el("span","fp-bet-action","チェック"));
+          bets.append(chip);
+        }
+      });
+    }
     const center=el("div","fp-center");
     // After settlement the engine's result.pot counts only the contested pots;
     // add back any uncalled refunds so the displayed pot never shrinks from
@@ -227,7 +252,7 @@ var FreePlayUI = (function(){
     center.append(pot,board);
     const hero=el("div","fp-hole");
     hero.append(el("b","","あなた（"+v.seats[0].pos+"）"), cards(v.seats[0].cards,"fp-hero-cards",live?"fpHeroCards":""));
-    felt.append(seatList,center);
+    felt.append(seatList,center,bets);
     wrap.append(title,felt,hero);
     return wrap;
   }

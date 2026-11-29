@@ -122,6 +122,9 @@ p{margin:0 0 10px}
 .pseat.villain .pstatus{background:#f0d094;color:#422c11}
 .pseat.caller .pstatus{background:#c6e2ef;color:#163c50}
 .pseat .seat-owner,.pseat.folded .pstatus,.pseat.hero .pstatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pbet{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:4px;z-index:2;pointer-events:none;white-space:nowrap}
+.pchip-disc{width:16px;height:16px;flex:none;border-radius:50%;background:radial-gradient(circle,#d8b25c 0 42%,#a67c2e 43% 100%);border:3px dashed #f7f1de;box-shadow:0 1px 3px rgba(0,0,0,.55)}
+.pbet-amt{font-size:.72rem;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75)}
 .dealerbtn{position:absolute;right:-5px;top:-4px;width:15px;height:15px;border-radius:50%;background:#fff9ed;
   border:1px solid #b9ac8f;color:#30291a;font:800 .6rem/13px system-ui;text-align:center}
 .hero-strip{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 8px 4px}
@@ -1258,8 +1261,8 @@ function seatState(p){
     streetActions(cur.spot).forEach(function(a){ if(a.pos===p) act=a; });
     if(act){
       if(act.action==="fold") return {cls:"folded",status:"フォールド"};
-      if(act.action==="bet") return {cls:"villain",status:"ベット "+act.amountBB+"BB"};
-      if(act.action==="call") return {cls:"villain caller",status:"コール "+act.amountBB+"BB"};
+      if(act.action==="bet") return {cls:"villain",status:"ベット "+act.amountBB+"BB",betBB:act.amountBB};
+      if(act.action==="call") return {cls:"villain caller",status:"コール "+act.amountBB+"BB",betBB:act.amountBB};
       if(act.action==="check") return {cls:"inhand",status:"チェック"};
     }
     return {cls:"folded",status:"フォールド"};
@@ -1278,6 +1281,11 @@ function renderSeats(){
       '<span class="pstack">'+behindBB+'BB</span></div>'+
       (p==="BTN"?'<span class="dealerbtn" title="ディーラーボタン" aria-label="ディーラーボタン">D</span>':"")+
       (st.status?'<span class="pstatus">'+st.status+'</span>':"")+'</div>';
+    if(st.betBB){
+      /* The wager as chips on the felt, in front of the seat. */
+      var bx=c.x+(50-c.x)*0.24, by=c.y+(48-c.y)*0.24;
+      html+='<div class="pbet" style="left:'+bx.toFixed(1)+'%;top:'+by.toFixed(1)+'%"><span class="pchip-disc"></span><span class="pbet-amt">'+st.betBB+"BB</span></div>";
+    }
   });
   $("seatLayer").innerHTML=html;
 }

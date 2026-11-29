@@ -99,6 +99,31 @@
   position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
   width: 55%; display: grid; justify-items: center; gap: 2px; line-height: 1.1;
 }
+#freePlayPanel .fp-bets { position: absolute; inset: 0; pointer-events: none; }
+#freePlayPanel .fp-bet {
+  position: absolute; transform: translate(-50%,-50%);
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+#freePlayPanel .fp-bet-0 { left: 50%; top: 71%; }
+#freePlayPanel .fp-bet-1 { left: 18%; top: 61%; }
+#freePlayPanel .fp-bet-2 { left: 18%; top: 35%; }
+#freePlayPanel .fp-bet-3 { left: 50%; top: 26%; }
+#freePlayPanel .fp-bet-4 { left: 82%; top: 35%; }
+#freePlayPanel .fp-bet-5 { left: 82%; top: 61%; }
+#freePlayPanel .fp-chip {
+  width: 17px; height: 17px; flex: none; border-radius: 50%;
+  background: radial-gradient(circle, #d8b25c 0 42%, #a67c2e 43% 100%);
+  border: 3px dashed #f7f1de; box-shadow: 0 1px 3px #0009;
+}
+#freePlayPanel .fp-bet-amount {
+  font-size: .72rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000c;
+}
+#freePlayPanel .fp-bet-action {
+  font-size: .66rem; font-weight: 800; line-height: 1; padding: 3px 6px;
+  border-radius: 999px; background: #33503f; color: #dcebe0; border: 1px solid #6d927e;
+}
+#freePlayPanel .fp-bet-latest .fp-chip { box-shadow: 0 0 0 2px #f1bf69, 0 1px 3px #0009; }
+#freePlayPanel .fp-bet-latest .fp-bet-action { background: #f1bf69; color: #38270e; border-color: #f1bf69; }
 #freePlayPanel .fp-pot { color: white; font-size: .91rem; white-space: nowrap; }
 #freePlayPanel .fp-cards { display: inline-flex; align-items: center; gap: 3px; }
 #freePlayPanel .fp-card, #freePlayPanel .fp-empty-card {

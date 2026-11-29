@@ -2,7 +2,7 @@
    been saved for an offline launch. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const RELEASE = 11;
+const RELEASE = 12;
 const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
@@ -67,9 +67,13 @@ async function offlineReady(repair) {
 self.addEventListener('message', event => {
   if (event.data?.type !== 'nlh-offline-status' || !event.ports[0]) return;
   // Older open documents require an exact readiness version, including
-  // the unversioned v4/v5 request. This shell includes their offline assets.
+  // the unversioned v4/v5 request. Answer in the requester's own version
+  // terms whenever this release's shell is complete: after an update the
+  // new worker activates under an old page, and replying with the new
+  // release number made that page report a failed preparation until it
+  // was reloaded, even though the offline shell was fully cached.
   const requested = event.data.release;
-  const release = requested === undefined ? 5 : [6, 7, 8].includes(requested) ? requested : RELEASE;
+  const release = requested === undefined ? 5 : requested;
   const reply = ready => event.ports[0].postMessage({version: 4, release, ready});
   event.waitUntil(offlineReady(event.data.repair === true).then(reply, () => reply(false)));
 });

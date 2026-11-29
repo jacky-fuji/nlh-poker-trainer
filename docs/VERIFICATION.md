@@ -255,3 +255,36 @@ straight to the next deal with no Next button, and the replay of the folded
 hand shows all five CPU hands from the first frame. In this sandbox,
 `verify-free-play.cjs` and `verify-table-sounds.cjs` stop at the same
 headless-shell `navigator.onLine` assertions as unmodified `main`.
+
+### Addendum — branch `muse/table-chips` (2026-11-29, wager chips on the felt)
+
+- **Free-play table:** each seat's current-street wager is now shown as a
+  chip with its amount in front of the seat, replacing the small "投入"
+  text line. The most recent action also carries a plain-language badge
+  (ベット / レイズ / コール / チェック / オールイン), highlighted, so the
+  flow is readable during the step-by-step playback without opening the
+  action log. Chips clear when the street changes, as at a real table.
+- **Practice table:** a seat whose determined action is a bet or a call
+  gets the same chip-and-amount marker in front of it on the felt oval.
+- Action wording was audited: the log, buttons, seat states and audit
+  panel all use the plain terms ベット / レイズ / コール / チェック /
+  フォールド / オールイン.
+- Verified in a browser: blinds appear as 0.5 BB / 1 BB chips at the deal,
+  the latest actor's badge updates per playback step, and a practice
+  question with a 16 BB bet shows the chip in front of the bettor.
+- Service worker and page release markers bumped together to 12.
+
+### Addendum — offline status after an update (same branch, 2026-11-29)
+
+The failure in the owner's screenshot is reproduced and fixed. With the
+previous release's page still open, deploying a new release went ready →
+preparing → **error, permanently**: the new worker activates under the old
+page (skipWaiting + claim), and its status reply carried the *new* release
+number, which the old page's exact-version check rejected even though the
+offline shell was fully cached. Only a manual reload recovered. The
+worker's status handler now answers in the requester's own version terms
+whenever the current shell is complete (the pre-existing 6/7/8 shim,
+generalised). Re-running the same reproduction now goes ready → preparing
+→ ready with no reload. On the owner's Chrome the status had already
+recovered to オフライン準備完了 by the time it was inspected; the failure
+is specific to the update transition window.
