@@ -11,6 +11,10 @@ var FreePlayUI = (function(){
   let historyKey, onlyStars = false, historyOrder = "recent", handCount = 20, lossCount = 5;
   let replayKey, frameIndex = 0, requestedFrame = null;
   let renderedPage, restoreFocus = "", reviewOrigin = null, returnToOrigin = false;
+  // Action playback: the committed state is final, but the table steps
+  // through the frames one action at a time so the player can follow how
+  // the action went around before their turn.
+  let animTimer = null, animKey = null, animIndex = 0, animTarget = 0, animStepMs = 500;
 
   const soundKey = "nlh-poker-trainer.table-sound";
   let soundEnabled = false, audio = null, pendingSound = null, soundGeneration = 0;
@@ -204,7 +208,9 @@ var FreePlayUI = (function(){
       li.append(p,el("span","fp-stack",bb(s.stack)));
       if(s.sittingOut || s.folded || s.allIn && !v.done) li.append(el("small","fp-seat-state",status));
       else if(s.streetBet && !v.done) li.append(el("small","fp-seat-state","投入 "+bb(s.streetBet)));
-      if(index!==0 && v.done && v.result?.reason==="showdown" && !s.folded && s.cards?.length)
+      // The controller only ever puts cards in a seat when they are public
+      // (showdown) or when the frame is a study replay with all cards known.
+      if(index!==0 && s.cards?.length)
         li.append(cards(s.cards,"fp-shown-cards"));
       seatList.append(li);
     });
@@ -280,6 +286,11 @@ var FreePlayUI = (function(){
   }
   function actionControls(v){
     const controls=identified(group("あなたのアクション","fp-actions"),"fpActions");
+    if(latest.animating){
+      controls.append(note("アクションを表示しています…"),
+        btn("表示をスキップ",()=>skipAnim(),{id:"fpSkipAnim",cls:"fp-button"}));
+      return controls;
+    }
     if(v.done) return controls;
     const key=[latest.session.id,v.number,v.street,v.history.length,v.actor].join("-");
     if(key!==decisionKey){ decisionKey=key;raiseOpen=false;raiseValue=""; }
@@ -307,7 +318,9 @@ var FreePlayUI = (function(){
   function liveTable(m){
     const section=el("section","fp-panel");const v=m.table;
     if(!v){section.append(note("卓を読み込んでいます。"));return section;}
-    section.append(table(v,true));
+    const tableNode=table(v,true);
+    if(m.animating) tableNode.addEventListener("click",()=>skipAnim());
+    section.append(tableNode);
     if(v.done) section.append(result(v)); else section.append(actionControls(v));
     const nav=group("対局中の操作");
     if(v.done) nav.append(btn("次のハンド",()=>command("next"),{id:"fpNext",cls:"fp-button fp-primary",disabled:m.busy}));
@@ -620,8 +633,49 @@ var FreePlayUI = (function(){
       renderedPage=page;restoreFocus="";
     }
   }
+  function prepareDisplay(model){
+    if(model.screen!=="table" || !model.frames?.length || !model.session || !model.table){
+      // Leaving the table settles any running playback: coming back shows
+      // the committed state, not a replay of the whole hand.
+      if(animKey) animIndex=animTarget;
+      if(animTimer){clearTimeout(animTimer);animTimer=null;}
+      return {...model, animating:false};
+    }
+    const key=model.session.id+"#"+model.table.number;
+    animTarget=model.frames.length-1;
+    if(key!==animKey){
+      animKey=key;animIndex=0;
+      animStepMs=animTarget>6?Math.max(180,Math.round(3000/animTarget)):500;
+    }
+    if(animIndex>animTarget) animIndex=animTarget;
+    const animating=animIndex<animTarget;
+    if(animating && !model.busy) scheduleAnim();
+    return {...model, table:model.frames[animIndex], animating};
+  }
+  function scheduleAnim(){
+    if(animTimer) return;
+    animTimer=setTimeout(()=>{
+      animTimer=null;
+      if(!latest || latest.screen!=="table" || !latest.frames) return;
+      const target=latest.frames.length-1;
+      if(animIndex>=target){ latest={...latest, animating:false}; paint(); return; }
+      animIndex++;
+      latest={...latest, table:latest.frames[animIndex], animating:animIndex<target};
+      paint();
+      if(animIndex<target) scheduleAnim();
+    },animStepMs);
+  }
+  function skipAnim(){
+    if(animTimer){clearTimeout(animTimer);animTimer=null;}
+    if(!latest?.frames?.length) return;
+    animIndex=latest.frames.length-1;
+    latest={...latest, table:latest.frames[animIndex], animating:false};
+    paint();
+  }
   function render(model,controls){
-    latest=model;commands=controls;paint();
+    commands=controls;
+    latest=prepareDisplay(model);
+    paint();
     soundOnCommit(model).catch(()=>{});
   }
   return {render, tabChanged(name){if(name==="play") prepareSound("enter");else silence();}};
