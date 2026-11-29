@@ -7,7 +7,7 @@ const FreePlay = (() => {
   let database, channel, initialized = false, pendingRefresh = false;
   let busy = false, error = '', screen = 'lobby', selected = null, active = null;
   let reviewTask = null;
-  let archives = [], table = null, tableFrames = [], rows = [], reports = [], summary = null, detail = null, progress = null;
+  let archives = [], table = null, tableFrames = [], rows = [], reports = [], summary = null, detail = null, progress = null, rangesData = null;
 
   function connect() {
     if (!database) database = new Promise((resolve, reject) => {
@@ -114,7 +114,7 @@ const FreePlay = (() => {
       frames:screen === 'table' ? tableFrames : null,
       profiles:[null, ...FreePlayBots.profiles], sessions:archives, hands:rows.map(row => ({
         number:row.number, net:row.net, position:row.position, cards:row.cards, pot:row.pot, starred:row.starred
-      })), summary, detail
+      })), summary, detail, ranges:screen === 'ranges' ? rangesData : null
     }, controls);
   }
 
@@ -266,6 +266,16 @@ const FreePlay = (() => {
     clearReview();
   }
 
+  async function showRanges() {
+    let records = [];
+    await transaction(['hands'], 'readonly', tx => {
+      const all = tx.objectStore('hands').getAll();
+      all.onsuccess = () => { records = all.result; };
+    });
+    rangesData = {...OpenRange.analyze(records, {rfiTable:FREQ_TABLE['6max']}), chart:FREQ_TABLE['6max']};
+    screen = 'ranges';
+  }
+
   async function pause() {
     if (selected?.status === 'playing') await save({...selected, status:'paused'}, selected);
   }
@@ -394,6 +404,7 @@ const FreePlay = (() => {
       else await resume();
     }),
     detail:number => operation(() => inspect(number)), star:number => operation(() => star(number)),
+    ranges:() => operation(showRanges),
     lobby:() => operation(async () => { await pause(); screen = 'lobby'; clearReview(); }),
     retry:() => screen === 'review' && selected ? operation(() => review(selected.id)) : open()
   };

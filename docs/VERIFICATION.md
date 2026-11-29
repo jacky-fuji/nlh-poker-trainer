@@ -364,3 +364,18 @@ is specific to the update transition window.
   100-hand live-controls run passes end to end, including the cold
   offline restart and the archive audit.
 - Service worker and page release markers bumped together to 15.
+
+## Addendum — 2026-11-29 open-range overlay (RELEASE 16)
+
+- **Aggregation (open-range.js):** replays each stored record and keeps
+  only the hero's first preflop decision when nobody had voluntarily
+  entered the pot (stack sizes unfiltered, per the owner's choice).
+  Eight new unit tests cover first-in folds/raises, limp and raise
+  exclusion, SB completion, the BB walk, drifted stacks, and malformed
+  records (suite total 89).
+- **Browser smoke:** six hands played through the live controls, then
+  the panel was opened from the lobby. The grid renders 169 cells; the
+  footer totals and every position tab matched an in-page recomputation
+  over the same IndexedDB records exactly (6 records, 4 counted, 2
+  excluded), the summary line and cell detail agreed, and no page
+  errors occurred.
