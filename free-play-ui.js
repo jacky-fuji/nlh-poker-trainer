@@ -524,7 +524,7 @@ var FreePlayUI = (function(){
     const chartRow=data.chart?.[rangePos];
     const chartFreq=hk=>{ const v=chartRow && Object.hasOwn(chartRow,hk)?chartRow[hk]:0; return Number.isFinite(v)&&v>=0&&v<=1?v:0; };
     const pct=f=>num(Math.round(1000*f)/10)+"%";
-    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。塗りつぶしと罫線で2つの頻度を重ねています（初期表示は 塗り＝あなたの実際のレイズ割合（オレンジ）、罫線＝参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度）。ボタンで塗りつぶしを切り替えられます。セルの右下の小さい数字は配られた回数、セルを選ぶと内訳が出ます。赤い内枠は大きな食い違いの警告です（チャート0%なのにオープンした手は塗りも赤くなります／チャート100%なのに一度もオープンしていない手）。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
+    panel.append(note("対局の全記録から、誰も参加していないポットで最初に判断した局面だけを集計しています（スタックは問いません）。塗りつぶしと罫線で2つの頻度を重ねています（初期表示は 塗り＝あなたの実際のレイズ割合（オレンジ）、罫線＝参照チャート（Sharkling 6-max RFI、100 BB前提）のレイズ頻度で、破線の濃さで表します）。ボタンで塗りつぶしを切り替えられます。セルの右下の小さい数字は配られた回数、セルを選ぶと内訳が出ます。赤い内枠は大きな食い違いの警告です（チャート0%なのにオープンした手は塗りも赤くなります／チャート100%なのに一度もオープンしていない手）。回数が少ないうちは割合が大きく振れるので、傾向として読んでください。"));
     const fillTabs=group("塗りつぶしの切り替え","fp-range-tabs");
     fillTabs.append(btn("塗り：あなたの実績",()=>{rangeFill="actual";paint();},{cls:"fp-button"+(rangeFill==="actual"?" fp-primary":""),disabled:m.busy}),
       btn("塗り：GTOチャート",()=>{rangeFill="chart";paint();},{cls:"fp-button"+(rangeFill==="chart"?" fp-primary":""),disabled:m.busy}));
@@ -557,11 +557,11 @@ var FreePlayUI = (function(){
             ? "rgba(224,123,42,"+(fillF*0.92).toFixed(3)+")"
             : "rgba(20,71,49,"+(fillF*0.82).toFixed(3)+")";
         if(dev) b.style.boxShadow="inset 0 0 0 2px rgba(212,58,47,.95)";
-        if(lineF===null) b.style.border="1px solid var(--line)";
-        else b.style.border=(lineF>=0.99?3:lineF>0?2:1)+"px solid "
+        if(lineF===null||lineF===0) b.style.border="1px solid var(--line)";
+        else b.style.border="1px dashed "
           +(rangeFill==="actual"
-            ? "rgba(20,71,49,"+(0.25+0.75*lineF).toFixed(3)+")"
-            : "rgba(224,123,42,"+(0.25+0.75*lineF).toFixed(3)+")");
+            ? "rgba(20,71,49,"+(0.3+0.7*lineF).toFixed(3)+")"
+            : "rgba(224,123,42,"+(0.3+0.7*lineF).toFixed(3)+")");
         b.style.color=fillF>=(rangeFill==="actual"?0.55:0.45)?"#f5faf5":"var(--ink)";
         b.append(el("span","fp-range-key",hk));
         if(cell) b.append(el("span","fp-range-n",num(cell.n)));
