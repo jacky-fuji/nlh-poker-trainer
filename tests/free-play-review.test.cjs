@@ -65,7 +65,7 @@ test('pure and mixed RFI decisions use the selected original position row withou
     assert.equal(report.coverage.rfi, 1);
     assert.equal(report.coverage.withEV, 0);
   }
-  for (const action of [raise(5), fold]) {
+  for (const action of [raise(5), raise(6), fold]) {
     const report = analyze(opened(0, 114, action));
     assert.equal(report.position, 'BTN');
     const [decision] = report.decisions;
@@ -75,7 +75,16 @@ test('pure and mixed RFI decisions use the selected original position row withou
     assert.equal(report.coverage.deviations, 0);
   }
   assert.equal(analyze(opened(0, 134, raise(5))).decisions[0].cause, 'レンジ外のオープン');
-  for (const action of [raise(4), raise(200), call]) {
+  // The chart grades the raise decision, not the size: ordinary opens of
+  // 2-6 BB are compared, while a jam-like open and an open limp stay outside.
+  for (const action of [raise(4), raise(6), raise(12)]) {
+    const [decision] = analyze(opened(0, 22, action)).decisions;
+    assert.equal(decision.status, 'supported');
+    assert.equal(decision.reference, 'sharkling-rfi');
+    assert.equal(decision.lossBB, null);
+    assert.equal(decision.options[0].frequency, 1);
+  }
+  for (const action of [raise(200), call]) {
     const [decision] = analyze(opened(0, 22, action)).decisions;
     assert.equal(decision.status, 'uncovered');
     assert.equal(decision.reference, 'sharkling-rfi');
