@@ -407,3 +407,15 @@ is specific to the update transition window.
   produced three genuine off-chart opens (Q6o UTG, J6o CO, 64o BTN);
   all three carried the red frame, the detail warning text matched,
   and panel totals again matched the recomputation. No page errors.
+
+## Addendum — 2026-11-29 quieter chart borders (RELEASE 19)
+
+- **Owner suggestion:** the scaled solid chart borders competed with
+  the fill. The border layer is now a uniform 1 px dashed line whose
+  color depth alone carries the frequency; zero-frequency cells keep
+  the plain hairline. Deviation frames and fills are unchanged and
+  stand out more against the quieter borders.
+- **Browser smoke:** ten hands, raise-every-first-in policy; totals
+  matched the recomputation, three off-chart opens (T9o, 83o, 52o,
+  62o across positions) carried the red frame, both modes were
+  screenshot-checked. No page errors.
