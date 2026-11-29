@@ -419,3 +419,18 @@ is specific to the update transition window.
   matched the recomputation, three off-chart opens (T9o, 83o, 52o,
   62o across positions) carried the red frame, both modes were
   screenshot-checked. No page errors.
+
+## Addendum — 2026-11-29 flop feedback numbers (RELEASE 20)
+
+- **Owner feedback:** a close flop verdict (bottom pair + open-ended
+  straight draw, share 32.9% vs 37.5% required) is not learnable from
+  the verdict text alone; the numbers existed only in the hint panel
+  further down the page. The flop feedback now always leads with the
+  numeric basis: equity share, required equity, call EV, and the
+  win/tie/loss counts over all runouts.
+- **Tests:** two new unit tests deal the owner's exact spot
+  (6♦5♥ on 8♠7♦5♣ vs 9♠5♠, independently enumerated at 258/136/596)
+  and a correct-call spot, asserting the rendered numbers equal
+  flopCallMetrics and the verdict agrees with them. Suite 91/91.
+  A browser pass on the same spot confirmed the rendered figures
+  (32.9% / 37.5% / −2.19 BB) with no page errors.

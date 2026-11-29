@@ -2,7 +2,7 @@
    practice bank is on this device. navigator.onLine cannot tell us that. */
 (function () {
   'use strict';
-  const RELEASE = 19;
+  const RELEASE = 20;
   const status = document.getElementById('offlineStatus');
   const retry = document.getElementById('offlineRetry');
   const messages = {

@@ -1753,7 +1753,16 @@ function flopAnswer(a){
     v.className="verdict "+(ok?"good":"bad");
     v.textContent=ok?"◎ 正解":"× ミス";
     var result=tied?"両方の期待値が同じです。":"この二択では"+ACTION_JP[best]+"の期待値が高くなります。";
-    $("freqList").textContent=result+"あなたは"+ACTION_JP[a]+"を選びました。";
+    var evSign=metrics.ev>0?"+":metrics.ev<0?"−":"";
+    var html="<div>"+result+"あなたは"+ACTION_JP[a]+"を選びました。</div>"
+      +'<div class="freqrow"><span class="fname">取り分（EQT）</span><strong class="num">'+(metrics.equity*100).toFixed(1)+'%</strong></div>'
+      +'<div class="freqrow"><span class="fname">必要EQT</span><strong class="num">'+(metrics.required*100).toFixed(1)+'%</strong></div>'
+      +'<div class="freqrow"><span class="fname">コールEV</span><strong class="num">'+evSign+Math.abs(metrics.ev).toFixed(2)+" BB</strong></div>";
+    if(spot.showdown){
+      var sd=spot.showdown, losses=sd.runouts-sd.wins-(sd.ties2||0)-(sd.ties3||0);
+      html+='<div class="small">全'+sd.runouts+"通り：勝ち "+sd.wins+"・引き分け "+((sd.ties2||0)+(sd.ties3||0))+"・負け "+losses+"</div>";
+    }
+    $("freqList").innerHTML=html;
     showResult();
   }, null, analysisEntry);
 }
