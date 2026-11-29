@@ -209,7 +209,11 @@ var FreePlayUI = (function(){
       seatList.append(li);
     });
     const center=el("div","fp-center");
-    const pot=el("strong","fp-pot","ポット "+bb(v.done && v.result?v.result.pot:v.pot));
+    // After settlement the engine's result.pot counts only the contested pots;
+    // add back any uncalled refunds so the displayed pot never shrinks from
+    // the total shown while the hand was live. The breakdown stays in ポットの精算.
+    const potTotal=v.done && v.result?v.result.pot+v.result.refunds.reduce((a,b)=>a+b,0):v.pot;
+    const pot=el("strong","fp-pot","ポット "+bb(potTotal));
     if(live) pot.id="fpPot";
     const board=cards(v.board,"fp-board",live?"fpBoard":"");
     board.setAttribute("aria-label",v.board.length?"ボード "+v.board.join(" "):"ボード未配布");
@@ -226,7 +230,8 @@ var FreePlayUI = (function(){
     const panel=identified(el("div","fp-result"),"fpResult");panel.setAttribute("role","status");
     const winners=v.seats.filter((_,i)=>r.payouts[i]>0).map(s=>s.pos+(s.index===0?"（あなた）":""));
     panel.append(el("strong","","このハンドの収支 "+net((hero.stack-hero.start)/2)),
-      el("span","", (r.reason==="showdown"?"ショーダウン":"フォールドで決着")+"　獲得 "+winners.join("・")));
+      el("span","", (r.reason==="showdown"?"ショーダウン":"フォールドで決着")+"　獲得 "+winners.join("・")),
+      note("各ハンドは全員100 BBから始まります。スタックは持ち越されず、収支だけがセッション成績に通算されます。"));
     if(r.pots.length>1 || r.pots.some(p=>p.winners.length>1) || r.refunds.some(n=>n>0)){
       const lines=r.pots.map((p,i)=>el("p","", (i?"サイドポット "+i:"メインポット")+"　"+bb(p.amount)+" → "+
         p.winners.map(index=>v.seats[index].pos+" "+bb(p.awards[index])).join("・")));
@@ -551,7 +556,9 @@ var FreePlayUI = (function(){
       const select=identified(el("select"),"fpPickDecision");
       const placeholder=el("option","","自分の判断へ移動");placeholder.value="";select.append(placeholder);
       for(const d of decisions){
-        const o=el("option","",streets[d.street]+"・手順 "+num(d.actionIndex+1)+"　"+(actions[d.action.type]||d.action.type));o.value=String(d.actionIndex+1);select.append(o);
+        const before=frames[d.actionIndex];
+        const name=d.action.type==="raise" && before && before.currentBet===0?"ベット":(actions[d.action.type]||d.action.type);
+        const o=el("option","",streets[d.street]+"・手順 "+num(d.actionIndex+1)+"　"+name);o.value=String(d.actionIndex+1);select.append(o);
       }
       select.value=decision?String(index):"";select.onchange=()=>{if(select.value!=="")go(Number(select.value));};
       const field=el("label","fp-select");field.append(el("span","","自分の判断"),select);panel.append(field);

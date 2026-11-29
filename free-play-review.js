@@ -6,7 +6,7 @@ var FreePlayReview = (function () {
   const chipsPerBB = 2;
   const rfiReference = 'sharkling-rfi';
   const rfiScope = 'Sharkling 6-max RFI（100 BB・レイズ頻度）';
-  const rfiLimits = '未参加ポットでのレイズ頻度を原本と比較します。出典の正確なオープン額・レーキ・各アクションのEVは公表されていません。';
+  const rfiLimits = '未参加ポットでのレイズ頻度を原本と比較します。出典の正確なオープン額・レーキ・各アクションのEVは公表されていません。レイズ額そのものは評価せず、6BBまでのオープンについて「レイズするか否か」の判断だけを比較します。';
   const streets = {flop:'フロップ', turn:'ターン', river:'リバー'};
 
   function engineFor(options) {
@@ -62,9 +62,11 @@ var FreePlayReview = (function () {
     if (action.type === 'call' && !smallBlind) {
       return uncovered('原本にないオープンリンプ', 'この席のチャートはレイズ／フォールドを比較します。オープンリンプの価値は計算できません。', 'rfi', options, rfiReference);
     }
-    // These are the trainer's exercise sizes. The publisher does not identify
-    // the solver size; in particular do not endorse a 100 BB jam from a 100% cell.
-    if (action.type === 'raise' && action.to !== (smallBlind ? 6 : 5)) {
+    // The chart grades the decision to raise, not the size: the publisher does
+    // not identify the solver's open size, so any ordinary open (up to the
+    // trainer's largest exercise size, 6 BB) is compared as a raise. A jam-like
+    // open stays outside, so a 100% cell never reads as endorsing a 100 BB jam.
+    if (action.type === 'raise' && action.to > 12) {
       return uncovered('参照外のオープン額', 'この額でのオープンは比較対象外です。表示頻度はレイズする手の参考値で、採用額の評価ではありません。', 'rfi', options, rfiReference);
     }
     const choice = action.type === 'raise' ? 'raise' : other;

@@ -174,3 +174,46 @@ A deterministic 4,000-hand six-seat sample uses one standard-profile player in t
 Eight flop decisions reached the specified betting line. None also matched a solved board. The river returned frequencies and EVs for 593 decisions. Of these, 198 choices could be compared, 232 were within the model's numerical uncertainty and 163 took an action or size outside its tree. Four of the 198 comparisons used the BTN/BB model and 194 used the separately labeled uniform-range model. In total 1,993 hands contained a comparable decision and 195 contained a postflop action with a numerical EV comparison. All hands can be replayed. [Reproduce the sample](../scripts/verify-free-play-sample.cjs)
 
 At release, 81 Node tests passed. The installed Chromium run covered v7 to v8 upgrade, a cold standalone launch without the server and a resumed 100-hand session. Touch layouts were exercised at 320×568, 360×640 and 390×844. These browser runs used Linux Chromium with mobile viewports and emulated touch. The release-candidate 100-hand UI run recorded 343 decisions. The 101 running BB balances, stored payouts and replay controls were reconciled after the offline restart. A separate test interrupted a pending review, returned to the session list and rebuilt the review from the same saved hand. Physical Android hardware was not part of this verification.
+
+### Addendum — branch `muse/review-fixes-20261129` (2026-11-29, Muse review fixes)
+
+Changes from an independent review of the free-play update. No reference data,
+ranges or solver output were altered.
+
+- **RFI review now grades the raise decision at ordinary open sizes.** The
+  reviewer previously compared an open only at exactly 2.5 BB (3 BB in the SB),
+  so the common 3 BB open was always "outside the reference size". The chart
+  publishes frequencies for the decision to raise and does not identify the
+  solver's size, so opens up to the trainer's largest exercise size (6 BB) are
+  now compared as raise/fold decisions; the size itself is still never graded,
+  and a jam-like open stays outside so a 100% cell never endorses a 100 BB jam.
+  On the deterministic 4,000-hand sample above, preflop comparisons rose from
+  1,856 to 1,994 of 4,044 decisions (hands containing a comparable decision:
+  1,993 → 2,116; total comparisons 2,054 → 2,192 of 7,273). Deviations were
+  unchanged (6). The flop figure is unchanged and structural: only 8 of 1,254
+  flop decisions reached the specified BTN-versus-BB line and none matched a
+  solved board, so widening flop coverage requires solving games on demand at
+  review time rather than enlarging the shipped pack.
+- **Replay decision jump labels** now call a first bet on a street "ベット"
+  instead of "レイズ", matching the live history and the audit panel.
+- **Pot display continuity.** After settlement the table showed only the
+  contested pots, so the displayed pot shrank by any uncalled refund at hand
+  end. The table and newly stored hand records now show the hand's total pot
+  including the refunded part; the settlement breakdown is unchanged.
+- **Stack reset note.** The hand-result panel now states that every hand
+  starts at 100 BB and only the profit/loss carries into the session totals
+  (previously stated only on the lobby screen).
+- **README** corrected: session review statistics cover the human seat only.
+- Service worker and page release markers bumped together to 10
+  (`sw.js` and `offline-ready.js` must always match).
+
+Verification on this branch: 81 Node tests pass (including new RFI size
+cases); `verify-equity`, `verify-rfi-sources` (0 differences),
+`verify-position-solutions`, the flop-matchup regeneration check and the
+free-play storage scenarios pass; a browser play-through of six hands and an
+old-release (v1) upgrade to this release both reach オフライン準備完了 and
+reload offline. In this sandbox, `verify-free-play.cjs` stops at its
+`navigator.onLine` assertion after the cold-restart checks — the headless
+shell does not flip `navigator.onLine` under offline emulation; the same
+stop occurs on unmodified `main`, so it is an environment limit, not a
+regression.
