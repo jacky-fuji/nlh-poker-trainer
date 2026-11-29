@@ -379,3 +379,18 @@ is specific to the update transition window.
   over the same IndexedDB records exactly (6 records, 4 counted, 2
   excluded), the summary line and cell detail agreed, and no page
   errors occurred.
+
+## Addendum — 2026-11-29 open-range display revision (RELEASE 17)
+
+- **Owner feedback:** the first overlay (chart shade + actual bar) was
+  hard to read. The grid now follows the owner's design: one layer is
+  the fill, the other is the cell border. Default fill is the hero's
+  actual raise share (orange), the border encodes the chart frequency
+  (green, width and opacity scaled); a toggle swaps the fill to the
+  chart (green) with the actual share moving to the border (orange).
+  Dealt cells carry their sample count; opening the panel selects the
+  position with the most opportunities.
+- **Browser smoke:** six hands (mixed fold/raise policy), panel totals
+  matched the in-page recomputation again, the toggle changed and
+  restored a known cell's fill exactly, and both modes were screenshot-
+  checked for legibility. No page errors.
