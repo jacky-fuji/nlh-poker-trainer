@@ -75,9 +75,9 @@ const FreePlay = (() => {
     const hero = finished.seats[0];
     const record = {sessionId:session.id, number:session.number, net:hero.stack - hero.start,
       position:hero.pos, cards:hero.cards, starred:session.starred,
-      // Match the table display: the hand's total pot, including any part
-      // later refunded as uncalled. Older records keep their contested pot.
-      pot:finished.result.pot + finished.result.refunds.reduce((a,b)=>a+b,0), ...session.live};
+      // The recorded pot is the contested pot (result.pot), matching the
+      // table display. Uncalled refunds were never part of a pot.
+      pot:finished.result.pot, ...session.live};
     session.net += record.net;
     session.completed++;
     return record;

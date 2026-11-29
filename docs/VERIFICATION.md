@@ -344,9 +344,10 @@ is specific to the update transition window.
   carries the final stacks over (only the posted blinds differ).
 - The storage verifier's fold scenario now waits for the result state
   instead of the next deal.
-- **Pot display corrected (reverts part of PR #1):** after settlement
+- **Pot totals corrected (reverts part of PR #1):** after settlement
   the felt again shows the contested pots only (the engine's
-  result.pot). The PR #1 change added uncalled refunds into the shown
+  result.pot), and the hand record stored for the history list uses
+  the same contested pot instead of the gross total. The PR #1 change added uncalled refunds into the shown
   total, but refunded chips were never part of a pot — they go straight
   back to the bettor — so the shown pot stopped agreeing with the
   stacks and the settlement breakdown whenever a hand ended on an
@@ -355,5 +356,11 @@ is specific to the update transition window.
 - The same verifier's replay assertions are updated to the PR #2
   contract the owner requested: study replay shows every seat's dealt
   cards from the first frame, folded or not (the live table still
-  hides them until showdown).
+  hides them until showdown). Its archive check likewise moves from
+  the old all-200 start assertion to the persistent-stack chain: each
+  hand must start from the previous hand's final stacks, with the CPU
+  reload and hero rebuy rules applied. With the one headless-shell
+  limitation (navigator.onLine) scaffolded out locally, the full
+  100-hand live-controls run passes end to end, including the cold
+  offline restart and the archive audit.
 - Service worker and page release markers bumped together to 15.
