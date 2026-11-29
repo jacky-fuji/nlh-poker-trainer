@@ -203,17 +203,42 @@ var FreePlayUI = (function(){
       const status=s.sittingOut?"離席":s.folded?"フォールド":s.allIn && !v.done?"全額":active?"手番":"";
       const desc=[index===0?"あなた":(latest.profiles?.[index]?.label||"CPU"),s.pos, "残り "+bb(s.stack)];
       if(status) desc.push(status);
-      if(s.streetBet && !v.done) desc.push("このストリートに "+bb(s.streetBet)+" 拠出");
+      if(s.streetBet && !v.done) desc.push("このストリートに出しているチップ "+bb(s.streetBet));
       li.setAttribute("aria-label",desc.join("、"));
       li.append(p,el("span","fp-stack",bb(s.stack)));
       if(s.sittingOut || s.folded || s.allIn && !v.done) li.append(el("small","fp-seat-state",status));
-      else if(s.streetBet && !v.done) li.append(el("small","fp-seat-state","投入 "+bb(s.streetBet)));
       // The controller only ever puts cards in a seat when they are public
       // (showdown) or when the frame is a study replay with all cards known.
       if(index!==0 && s.cards?.length)
         li.append(cards(s.cards,"fp-shown-cards"));
       seatList.append(li);
     });
+    // Chips in front of each seat for this street's bets, so who bet what
+    // is visible at a glance. The latest action also gets its plain name
+    // (ベット / レイズ / コール / チェック / オールイン) as a badge.
+    const bets=el("div","fp-bets");
+    if(!v.done){
+      const lastBySeat=new Map(); let latestSeat=-1, latestEvent=null;
+      for(const e of v.history){
+        if(e.street!==v.street || e.seat==null) continue;
+        if(["raise","call","check"].includes(e.type)){ lastBySeat.set(e.seat,e); latestSeat=e.seat; latestEvent=e; }
+      }
+      const word=e=>e.type==="raise"?(e.opening?"ベット":"レイズ"):e.type==="call"?(e.allIn?"オールイン":"コール"):"チェック";
+      v.seats.forEach((s,index)=>{
+        if(s.folded || s.sittingOut) return;
+        const ev=lastBySeat.get(index);
+        if(s.streetBet>0){
+          const chip=el("div","fp-bet fp-bet-"+index+(index===latestSeat?" fp-bet-latest":""));
+          chip.append(el("span","fp-chip"),el("span","fp-bet-amount",bb(s.streetBet)));
+          if(index===latestSeat && ev) chip.append(el("span","fp-bet-action",word(ev)));
+          bets.append(chip);
+        }else if(index===latestSeat && ev && ev.type==="check"){
+          const chip=el("div","fp-bet fp-bet-"+index+" fp-bet-latest");
+          chip.append(el("span","fp-bet-action","チェック"));
+          bets.append(chip);
+        }
+      });
+    }
     const center=el("div","fp-center");
     // After settlement the engine's result.pot counts only the contested pots;
     // add back any uncalled refunds so the displayed pot never shrinks from
@@ -227,7 +252,7 @@ var FreePlayUI = (function(){
     center.append(pot,board);
     const hero=el("div","fp-hole");
     hero.append(el("b","","あなた（"+v.seats[0].pos+"）"), cards(v.seats[0].cards,"fp-hero-cards",live?"fpHeroCards":""));
-    felt.append(seatList,center);
+    felt.append(seatList,center,bets);
     wrap.append(title,felt,hero);
     return wrap;
   }
@@ -237,7 +262,7 @@ var FreePlayUI = (function(){
     const winners=v.seats.filter((_,i)=>r.payouts[i]>0).map(s=>s.pos+(s.index===0?"（あなた）":""));
     panel.append(el("strong","","このハンドの収支 "+net((hero.stack-hero.start)/2)),
       el("span","", (r.reason==="showdown"?"ショーダウン":"フォールドで決着")+"　獲得 "+winners.join("・")),
-      note("各ハンドは全員100 BBから始まります。スタックは持ち越されず、収支だけがセッション成績に通算されます。"));
+      note("スタックは次のハンドに引き継がれます（キャッシュゲーム形式）。振り返りで参照モデルと比較されるのは、全員が100 BBで開始したハンドだけです。"));
     if(r.pots.length>1 || r.pots.some(p=>p.winners.length>1) || r.refunds.some(n=>n>0)){
       const lines=r.pots.map((p,i)=>el("p","", (i?"サイドポット "+i:"メインポット")+"　"+bb(p.amount)+" → "+
         p.winners.map(index=>v.seats[index].pos+" "+bb(p.awards[index])).join("・")));
@@ -323,7 +348,14 @@ var FreePlayUI = (function(){
     section.append(tableNode);
     if(v.done) section.append(result(v)); else section.append(actionControls(v));
     const nav=group("対局中の操作");
-    if(v.done) nav.append(btn("次のハンド",()=>command("next"),{id:"fpNext",cls:"fp-button fp-primary",disabled:m.busy}));
+    if(v.done){
+      const heroStack=v.seats[0].stack;
+      if(heroStack>=2) nav.append(btn("次のハンド",()=>command("next"),{id:"fpNext",cls:"fp-button fp-primary",disabled:m.busy}));
+      if(heroStack<200) nav.append(btn(heroStack<2?"リバイ（100 BB）して次のハンド":"100 BBまで追加して次のハンド",
+        ()=>command("topup"),{id:heroStack<2?"fpRebuy":"fpTopup",cls:"fp-button"+(heroStack<2?" fp-primary":""),disabled:m.busy}));
+      if(v.seats.some(s=>s.stack!==200)) nav.append(btn("全員100 BBで次のハンド",()=>command("resetTable"),
+        {id:"fpResetTable",cls:"fp-button",disabled:m.busy}));
+    }
     nav.append(star(v.number,m.session.starred,"fpStar"),
       btn("一時停止",()=>command("pause"),{id:"fpPause",disabled:m.busy}));
     if(v.done) nav.append(btn("セッション終了",()=>command("end"),{id:"fpEnd",disabled:m.busy}));
@@ -335,13 +367,13 @@ var FreePlayUI = (function(){
       const profile=m.profiles?.[s.index];
       return el("p","","CPU"+s.index+"（"+s.pos+"）　"+(profile?.label||"CPU")+(profile?.description?"　"+profile.description:""));
     });
-    section.append(disclosure("opponents","卓のCPUとルール", [note("ブラインド 0.5 / 1 BB・レーキ0。各ハンドを100 BBから始め、精算した収支をセッションに通算します。"),...opponents]));
+    section.append(disclosure("opponents","卓のCPUとルール", [note("ブラインド 0.5 / 1 BB・レーキ0。スタックはハンドをまたいで引き継がれ、精算した収支をセッションに通算します。チップが尽きたCPUは次のハンドで100 BBにリロードします。自分のチップはハンドの合間に100 BBまでの追加（リバイ）ができます。"),...opponents]));
     section.append(soundButton());
     return section;
   }
   function lobby(m){
     const section=el("section","fp-panel fp-lobby");
-    section.append(el("h2","","6人卓フリープレイ"),note("5人のCPUと1卓で対局します。ブラインドは0.5 / 1 BB。毎ハンド100 BBで始め、ボタンが移動します。"));
+    section.append(el("h2","","6人卓フリープレイ"),note("5人のCPUと1卓で対局します。ブラインドは0.5 / 1 BB。最初のハンドは全員100 BBで始め、スタックはハンドをまたいで引き継がれます。ボタンが移動します。"));
     const active=m.session && m.session.status!=="ended";
     if(active){
       section.append(el("h3","","進行中のセッション"),note("第"+num(m.session.number)+"ハンド・完了 "+num(m.session.completed)+"ハンド・累計 "+net(m.session.net/2)));

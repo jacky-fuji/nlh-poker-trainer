@@ -255,3 +255,76 @@ straight to the next deal with no Next button, and the replay of the folded
 hand shows all five CPU hands from the first frame. In this sandbox,
 `verify-free-play.cjs` and `verify-table-sounds.cjs` stop at the same
 headless-shell `navigator.onLine` assertions as unmodified `main`.
+
+### Addendum — branch `muse/table-chips` (2026-11-29, wager chips on the felt)
+
+- **Free-play table:** each seat's current-street wager is now shown as a
+  chip with its amount in front of the seat, replacing the small "投入"
+  text line. The most recent action also carries a plain-language badge
+  (ベット / レイズ / コール / チェック / オールイン), highlighted, so the
+  flow is readable during the step-by-step playback without opening the
+  action log. Chips clear when the street changes, as at a real table.
+- **Practice table:** a seat whose determined action is a bet or a call
+  gets the same chip-and-amount marker in front of it on the felt oval.
+- Action wording was audited: the log, buttons, seat states and audit
+  panel all use the plain terms ベット / レイズ / コール / チェック /
+  フォールド / オールイン.
+- Verified in a browser: blinds appear as 0.5 BB / 1 BB chips at the deal,
+  the latest actor's badge updates per playback step, and a practice
+  question with a 16 BB bet shows the chip in front of the bettor.
+- Service worker and page release markers bumped together to 12.
+
+### Addendum — offline status after an update (same branch, 2026-11-29)
+
+The failure in the owner's screenshot is reproduced and fixed. With the
+previous release's page still open, deploying a new release went ready →
+preparing → **error, permanently**: the new worker activates under the old
+page (skipWaiting + claim), and its status reply carried the *new* release
+number, which the old page's exact-version check rejected even though the
+offline shell was fully cached. Only a manual reload recovered. The
+worker's status handler now answers in the requester's own version terms
+whenever the current shell is complete (the pre-existing 6/7/8 shim,
+generalised). Re-running the same reproduction now goes ready → preparing
+→ ready with no reload. On the owner's Chrome the status had already
+recovered to オフライン準備完了 by the time it was inspected; the failure
+is specific to the update transition window.
+
+### Addendum — branch `muse/persistent-stacks` (2026-11-29, stacks carry over)
+
+- **Cash-game persistence:** free play no longer resets stacks each hand.
+  The next deal (including the fold auto-advance) starts from the finished
+  hand's final stacks. A CPU below the big blind reloads to 100 BB at the
+  deal; the hero gets explicit controls on the result panel — 次のハンド,
+  100 BBまで追加 (or リバイ when busted), and 全員100 BBで次のハンド
+  (fresh-table reset). Session net still accumulates from settlements, so
+  top-ups and reloads never distort the score.
+- **Review honesty kept:** the RFI comparison already scoped itself to
+  hands where all six seats start at exactly 100 BB; drifted-stack hands
+  are now reported uncovered with the reason 「RFIチャートの卓・スタック
+  条件外」, and the result panel and README say so. Postflop references
+  scope themselves out by line matching as before.
+- Verified in a browser at the deal frame: final stacks [88.5, 111.5, 100,
+  100, 100, 100] BB carried into the next hand exactly (only the posted
+  blinds differ); top-up put the hero back to 100 BB before posting; the
+  reset returned every seat to 100 BB. The live-controls verifier's
+  advance step now clicks the rebuy button when the hero is busted.
+- Service worker and page release markers bumped together to 13.
+
+### Addendum — branch `muse/table-layout` (2026-11-29, taller tables)
+
+- **More vertical room on both tables.** Free-play felt: clamp(172px,
+  48vw, 220px) → clamp(250px, min(68vw, 40vh), 320px); showdown felt
+  slightly taller again; the ≤360px fixed height goes 166px →
+  min(240px, 38vh) (252px/40vh showdown). Practice oval: clamp(168px,
+  48vw, 230px) → clamp(168px, min(68vw, 32vh), 330px). The vh caps keep
+  the smallest checked viewport (320×568) fitting without scrolling, as
+  the mobile-layout verifier requires; at 390×844 both tables render
+  265px tall. Seat, chip and board positions are percentage-based, so
+  the extra height spreads the seats and wager chips out instead of
+  stretching anything.
+- The practice bet chip's interpolation toward the table centre goes
+  0.24 → 0.45 so the chip clears the seat's status pill on side seats.
+- Verified with 390×844 screenshots in both modes: felts render at
+  265px, chips and badges sit clear of seat labels, no overlaps.
+  scripts/verify-mobile-layout.cjs passes at all its viewports.
+- Service worker and page release markers bumped together to 14.
