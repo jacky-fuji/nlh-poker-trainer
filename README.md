@@ -22,7 +22,7 @@ The trainer measures chips in big blinds (BB). It uses a 0.5BB small blind and a
 
 ## 対局（6人卓フリープレイ）
 
-「対局」からセッションを開始すると、自分と5人のCPUが1卓を囲みます。各ハンドは全員100BB、ブラインドは0.5/1BB、レーキはゼロです。ボタンが1席ずつ移動し、精算した収支はセッションに累積します。フォールド後も同じ卓のCPUが最後までプレイします。「次のハンド」で次の配札に進みます。サイズ指定はそのストリートでの合計額を0.5BB刻みで入力します。
+「対局」からセッションを開始すると、自分と5人のCPUが1卓を囲みます。「効果音」をオンにすると、チェックのノック音、チップ音、自分の手番の通知音が鳴ります。設定は端末に保存され、機内でも使えます。各ハンドは全員100BB、ブラインドは0.5/1BB、レーキはゼロです。ボタンが1席ずつ移動し、精算した収支はセッションに累積します。フォールド後も同じ卓のCPUが最後までプレイします。「次のハンド」で次の配札に進みます。サイズ指定はそのストリートでの合計額を0.5BB刻みで入力します。
 
 - レギュラー、タイト、コーリングステーション、ルースアグレッシブ、トラッパーが対戦相手です。各CPUは自分の手札、公開ボード、アクションと残りスタックを使って判断します。
 - 気になるハンドに☆を付けておき、「一時停止」またはハンド完了後の「セッション終了」で振り返ります。各席のVPIP・PFR・3ベット、収支と対象件数を確認できます。ハンド履歴を1手ずつ再生し、自分の判断に直接移動できます。
@@ -89,7 +89,7 @@ The tests exercise the app's answer handlers and compare showdown equities and s
 
 With Playwright and Chromium available, run `node scripts/verify-mobile-layout.cjs` to check portrait layouts and keyboard access. Run `node scripts/verify-pwa.cjs` to check offline preparation, upgrades, a cold launch and recovery of saved scores. On Linux, add `--installed` to test both fresh and upgraded installations in standalone windows with the server stopped.
 
-To reproduce the free-play flop pack, run `python3 scripts/generate-free-play-flops.py --check` with NumPy and SciPy. To exercise the actual table, run `node scripts/verify-free-play.cjs --installed` on Linux and `node scripts/verify-free-play-storage.cjs` for storage conflicts and interrupted payouts. The seeded coverage sample is available through `node scripts/verify-free-play-sample.cjs`.
+To reproduce the free-play flop pack, run `python3 scripts/generate-free-play-flops.py --check` with NumPy and SciPy. To exercise the actual table, run `node scripts/verify-free-play.cjs --installed` on Linux and `node scripts/verify-free-play-storage.cjs` for storage conflicts and interrupted payouts. Run `node scripts/verify-table-sounds.cjs` to check synthesized cues, mute and offline persistence in Chromium. The seeded coverage sample is available through `node scripts/verify-free-play-sample.cjs`.
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 

@@ -23,7 +23,8 @@ const HISTORIC_RELEASES = {
   v4: '69be40464ea563d909f70e2563e8125d3bdcacb8',
   v5: '1c986cf5c094336218ddb41c9bc03b99c7b69d38',
   v6: '1f734ebce405d9324606d2102ed5950da0299548',
-  v7: 'abc7e4450b17996381daef4f16282cc35e1c3331'
+  v7: 'abc7e4450b17996381daef4f16282cc35e1c3331',
+  v8: '36009e755356c10cacc1ca12589368ce5181ab47'
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
@@ -389,7 +390,7 @@ async function contentsOfCurrentCache(page, site) {
       ...Array.from(document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"],link[rel="stylesheet"],link[rel="preload"]'), link => link.href),
       ...Array.from(document.querySelectorAll('script[src]'), script => script.src)]);
     required.add(new URL('free-play-review-worker.js', reg.scope).href);
-    const cacheName = 'nlh-poker-trainer-v8:' + reg.scope;
+    const cacheName = 'nlh-poker-trainer-v9:' + reg.scope;
     if (!(await caches.has(cacheName))) throw new Error('Missing release cache: ' + cacheName);
     const cache = await caches.open(cacheName);
     for (const request of await cache.keys()) required.add(request.url);
@@ -415,15 +416,72 @@ async function contentsOfCurrentCache(page, site) {
   return {startUrl: snapshot.startUrl, cacheName: snapshot.cacheName};
 }
 
+async function readTableRecords(page) {
+  return page.evaluate(async () => {
+    const value = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const opening = indexedDB.open('nlh-free-play-v1');
+    opening.onupgradeneeded = () => opening.transaction.abort();
+    const db = await value(opening);
+    try {
+      const tx = db.transaction(['meta', 'sessions', 'hands']);
+      const [active, sessions, hands] = await Promise.all([
+        value(tx.objectStore('meta').get('active')), value(tx.objectStore('sessions').getAll()), value(tx.objectStore('hands').getAll())
+      ]);
+      return {active, session: sessions.find(session => session.id === active), hands: hands.filter(hand => hand.sessionId === active)};
+    } finally { db.close(); }
+  });
+}
+
+async function playBeforeUpgrade(page) {
+  await page.locator('#tab-play').click();
+  await page.locator('#fpStart').click();
+  const controls = page.locator('#fpActions [data-fp-action]:enabled, #fpNext:enabled');
+  const next = page.locator('#fpNext:enabled');
+  await controls.first().waitFor();
+  for (let decisions = 0; !await next.isVisible(); decisions++) {
+    assert.ok(decisions < 10, 'the old table must settle the first hand after folds or checks');
+    const action = page.locator('#fpActions [data-fp-action="fold"]:enabled, #fpActions [data-fp-action="check"]:enabled').first();
+    await action.click();
+    await controls.first().waitFor();
+  }
+  await page.locator('#fpStar').click();
+  await page.locator('#fpStar[aria-pressed="true"]:enabled').waitFor();
+  // A walk can finish a new hand before a hero decision. Leave the old app
+  // precisely at an actionable decision, with the first hand bookmarked.
+  do {
+    const number = Number(await page.locator('#fpTable').getAttribute('data-hand'));
+    assert.ok(number < 20, 'the old table must offer a hero decision');
+    await next.click();
+    await page.locator('#fpTable[data-hand="' + (number + 1) + '"]').waitFor();
+    await controls.first().waitFor();
+  } while (await next.isVisible());
+  const records = await readTableRecords(page);
+  assert.ok(records.session && records.session.completed >= 1 && records.hands[0].starred);
+  const cards = await page.locator('#fpHeroCards .fp-card').allTextContents();
+  assert.equal(cards.length, 2);
+  return {...records, cards};
+}
+
+async function assertRestoredTable(page, {active, session, hands, cards}) {
+  await page.locator('#fpTable[data-hand="' + session.number + '"]').waitFor();
+  await page.locator('#fpActions [data-fp-action]:enabled').first().waitFor();
+  assert.deepEqual(await readTableRecords(page), {active, session, hands}, 'upgrade changed committed play, past payouts or the bookmark');
+  assert.deepEqual(await page.locator('#fpHeroCards .fp-card').allTextContents(), cards, 'exact pending cards are visible');
+}
+
 async function upgradeTest(site, profile, previous) {
   site.release = previous;
   const legacyCache = 'nlh-poker-trainer-' + previous + (previous === 'v3' ? '' : ':' + site.url);
   const sibling = new URL('/sibling-trainer/', site.url).href;
   const keptCaches = ['other-offline-app', 'nlh-poker-trainer-v3', 'nlh-poker-trainer-v4:' + sibling,
-    'nlh-poker-trainer-v9:' + site.url];
+    'nlh-poker-trainer-v10:' + site.url];
   let context = await openProfile(profile);
   let installedId;
   let legacyScores;
+  let oldTable;
   try {
     const page = await context.newPage();
     await page.goto(site.url);
@@ -434,7 +492,7 @@ async function upgradeTest(site, profile, previous) {
     const legacyId = (await legacySession.send('Page.getAppId')).appId;
     await legacySession.detach();
     assert.equal(legacyId, new URL('index.html', site.url).href);
-    if (withInstalledApp && ['v6', 'v7'].includes(previous)) {
+    if (withInstalledApp && ['v6', 'v7', 'v8'].includes(previous)) {
       await installStandalone(context, legacyId, site.url);
       installedId = legacyId;
     }
@@ -445,21 +503,22 @@ async function upgradeTest(site, profile, previous) {
       }
     }, keptCaches);
     site.release = 'current';
-    const interruptedAsset = {v6: 'stats-analysis-ui.js', v7: 'free-play-review-worker.js'};
+    const interruptedAsset = {v6: 'stats-analysis-ui.js', v7: 'free-play-review-worker.js', v8: 'free-play-ui.js'};
     site.blockedFile = interruptedAsset[previous] || 'position-solutions.js';
     const failedBefore = site.failures;
     assert.equal(await updateWorker(page), 'redundant', 'incomplete update must not activate');
     assert.ok(site.failures > failedBefore, 'the interrupted asset must actually be requested');
-    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v8:' + scope})), site.url),
-      'failed install must not publish a partially populated v8 shell');
+    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v9:' + scope})), site.url),
+      'failed install must not publish a partially populated v9 shell');
     await site.stop();
     await context.setOffline(true);
     const oldPage = await page.reload();
     assert.ok(oldPage.fromServiceWorker(), 'earlier worker should still serve the old page offline');
     assert.equal(sha256(await oldPage.body()), sha256(site.archives[previous].get('index.html')), 'old release must remain complete');
     if (previous !== 'v3') await ready(page);
-    if (previous === 'v7') {
+    if (previous === 'v7' || previous === 'v8') {
       legacyScores = await scoreAcrossTabs(page, site);
+      if (previous === 'v8') oldTable = await playBeforeUpgrade(page);
     } else if (previous === 'v6') {
       await page.locator('#segFormat [data-f="9max"]').click();
       const miss = await currentRfi(page);
@@ -494,7 +553,8 @@ async function upgradeTest(site, profile, previous) {
       assert.deepEqual(await status(6), {version: 4, release: 6, ready: true});
       assert.deepEqual(await status(7), {version: 4, release: 7, ready: true});
       assert.deepEqual(await status(8), {version: 4, release: 8, ready: true});
-      assert.deepEqual(await status(9), {version: 4, release: 8, ready: true});
+      assert.deepEqual(await status(9), {version: 4, release: 9, ready: true});
+      assert.deepEqual(await status(10), {version: 4, release: 9, ready: true});
     }
     await page.reload();
     await ready(page);
@@ -511,17 +571,25 @@ async function upgradeTest(site, profile, previous) {
     }, keptCaches);
     assert.deepEqual(preserved, keptCaches.map(() => 'sibling data'), 'other apps and newer installers retain their data');
     assert.ok(await page.evaluate(async ({name, scope}) => !(await caches.match(scope, {cacheName: name})),
-      {name: legacyCache, scope: site.url}), 'v8 retires its earlier cached shell');
-    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v8 with the same app ID and preserves other caches.');
+      {name: legacyCache, scope: site.url}), 'v9 retires its earlier cached shell');
+    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v9 with the same app ID and preserves other caches.');
     const migrated = previous === 'v6' ? await recordFirstAnalyzedHand(page, legacyScores) : {expected: legacyScores};
-    if (previous === 'v7') await assertScores(page, legacyScores, true);
+    if (previous === 'v7' || previous === 'v8') await assertScores(page, legacyScores, true);
+    if (oldTable) {
+      await page.locator('#tab-play').click();
+      await assertRestoredTable(page, oldTable);
+      const sound = page.locator('#fpSound');
+      assert.equal(await sound.getAttribute('aria-pressed'), 'false', 'sound starts muted in the upgraded app');
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-pressed'), 'true');
+    }
     if (installedId) {
       await clearHttpCache(page);
       await context.close();
       context = null;
       await site.stop();
       context = await openProfile(profile, true);
-      await verifyInstalledLaunch(context, installedId, site, previous + ' installation upgraded to v8', migrated.expected, migrated.target);
+      await verifyInstalledLaunch(context, installedId, site, previous + ' installation upgraded to v9', migrated.expected, migrated.target, oldTable);
       await site.start();
     }
   } finally {
@@ -861,7 +929,7 @@ async function launchStandalone(context, manifestId) {
   }
 }
 
-async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores, targetReview) {
+async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores, targetReview, expectedTable) {
   const app = await launchStandalone(context, manifestId);
   try {
     await ready(app);
@@ -892,7 +960,19 @@ async function verifyInstalledLaunch(context, manifestId, site, origin, expected
     }
     const updated = await app.evaluate(() => stats);
     await app.locator('#tab-play').click();
-    await app.locator('#fpStart').waitFor();
+    if (expectedTable) {
+      await assertRestoredTable(app, expectedTable);
+      const sound = app.locator('#fpSound');
+      assert.equal(await sound.getAttribute('aria-pressed'), 'true', 'sound preference survives the cold offline launch');
+      await sound.click();
+      assert.equal(await sound.getAttribute('aria-pressed'), 'false');
+      await app.locator('#fpPause').click();
+      await app.locator('#fpSummary .fp-summary-net').waitFor();
+      await app.locator('#fpOnlyStarred').check();
+      await app.locator('#fpHistory [data-fp-hand="1"]').click();
+      assert.deepEqual(await app.locator('#fpReplay .fp-hero-cards .fp-card').allTextContents(), expectedTable.hands[0].cards);
+      console.log('PASS  the v8 installation retained its exact live table and a playable bookmarked hand; the offline v9 sound toggle remembered its setting.');
+    } else await app.locator('#fpStart').waitFor();
     const restored = expectedScores ? ', restored the pre-shutdown scores and exact RFI hand,' : '';
     console.log('PASS  ' + origin + ' cold-launched in a standalone window' + restored + ' and scored both comparison themes offline.');
     return updated;
@@ -959,7 +1039,7 @@ async function freshInstallAndColdLaunch(site, profile) {
     const probe = await context.newPage();
     await assert.rejects(probe.goto(new URL('/uncached-network-probe', startUrl).href), /net::ERR_/);
     await probe.close();
-    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v8 installation', savedScores);
+    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v9 installation', savedScores);
     page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

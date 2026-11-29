@@ -1873,6 +1873,7 @@ function showView(name){
     b.setAttribute("aria-selected",b.getAttribute("data-view")===name?"true":"false");
   });
   document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("active",v.id==="view-"+name); });
+  if(typeof FreePlayUI!=="undefined") FreePlayUI.tabChanged?.(name);
   if(name==="play"){
     if(typeof FreePlay!=="undefined" && typeof FreePlayUI!=="undefined") FreePlay.open();
     else $("freePlayPanel").textContent="対局を読み込めませんでした。接続後に再読み込みしてください。";

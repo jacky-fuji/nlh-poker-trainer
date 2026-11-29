@@ -12,6 +12,92 @@ var FreePlayUI = (function(){
   let replayKey, frameIndex = 0, requestedFrame = null;
   let renderedPage, restoreFocus = "", reviewOrigin = null, returnToOrigin = false;
 
+  const soundKey = "nlh-poker-trainer.table-sound";
+  let soundEnabled = false, audio = null, pendingSound = null, soundGeneration = 0;
+  const voices = new Set();
+  try { soundEnabled = localStorage.getItem(soundKey) === "on"; } catch {}
+
+  function silence(){
+    soundGeneration++;
+    pendingSound = null;
+    for(const voice of voices) voice.stop();
+    voices.clear();
+  }
+  function unlock(){
+    if(!soundEnabled) return;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if(!Audio) return;
+      if(!audio) audio = new Audio();
+      if(audio.state !== "running") return audio.resume().catch(()=>{});
+    } catch {}
+  }
+  function pulse(time,frequency,endFrequency,length,volume,wave){
+    const voice=audio.createOscillator(), gain=audio.createGain();
+    voice.type=wave;
+    voice.frequency.setValueAtTime(frequency,time);
+    voice.frequency.exponentialRampToValueAtTime(endFrequency,time+length);
+    gain.gain.setValueAtTime(0.0001,time);
+    gain.gain.exponentialRampToValueAtTime(volume,time+0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001,time+length);
+    voice.connect(gain); gain.connect(audio.destination);
+    voices.add(voice);
+    voice.onended=()=>{voices.delete(voice);voice.disconnect();gain.disconnect();};
+    voice.start(time);voice.stop(time+length);
+  }
+  function cue(type,time){
+    if(type==="turn"){
+      pulse(time,720,720,0.055,0.065,"sine");
+      pulse(time+0.085,940,940,0.065,0.065,"sine");
+    }else if(type==="check"){
+      for(const offset of [0,0.09]) pulse(time+offset,330,95,0.043,0.16,"triangle");
+    }else{
+      for(const offset of [0,0.035,0.078]){
+        pulse(time+offset,1950,1350,0.032,0.07,"triangle");
+        pulse(time+offset,3070,2540,0.021,0.03,"sine");
+      }
+    }
+  }
+  function soundButton(){
+    const b=btn("効果音 "+(soundEnabled?"オン":"オフ"),()=>{
+      silence();soundEnabled=!soundEnabled;
+      try { localStorage.setItem(soundKey,soundEnabled?"on":"off"); } catch {}
+      unlock();paint();
+    },{id:"fpSound"});
+    b.setAttribute("aria-pressed",String(soundEnabled));
+    return b;
+  }
+  function prepareSound(name){
+    silence();
+    if(!soundEnabled) return;
+    pendingSound={name,previous:latest?.table,session:latest?.session?.id,ready:unlock()};
+  }
+  async function soundOnCommit(m){
+    if(!pendingSound || m.busy) return;
+    const {name,previous,session,ready}=pendingSound;
+    const generation=soundGeneration;
+    pendingSound=null;
+    if(ready) await ready;
+    const hand=m.table;
+    if(generation!==soundGeneration || !audio || audio.state!=="running" || document.hidden || m.error || m.screen!=="table" || !hand) return;
+    const same=previous?.number===hand.number && session===m.session.id;
+    let moves=[];
+    if(name==="act"){
+      if(!same || hand.history.length<=previous.history.length) return;
+      moves=hand.history.slice(previous.history.length);
+    }else if(name==="start" || name==="next") moves=hand.history;
+    // CPUs settle in one transaction. Keep the player's action and the last
+    // audible opponent action so a whole street does not delay the turn alert.
+    const audible=moves.filter(e=>["raise","call","check"].includes(e.type));
+    const cues=[audible.find(e=>e.seat===0),audible.filter(e=>e.seat!==0).at(-1)].filter(Boolean);
+    let time=audio.currentTime+0.01;
+    for(const move of cues){cue(move.type,time);time+=0.15;}
+    if(!hand.done && hand.actor===0) cue("turn",time);
+  }
+  if(typeof document.addEventListener==="function") document.addEventListener("visibilitychange",()=>{
+    if(document.hidden) silence();
+  });
+
   function el(tag, cls, text){
     const node = document.createElement(tag);
     if(cls) node.className = cls;
@@ -41,6 +127,8 @@ var FreePlayUI = (function(){
   }
   function command(name,...args){
     if(latest.busy || typeof commands[name]!=="function") return;
+    if(["act","next","start","resume"].includes(name)) prepareSound(name);
+    else silence();
     commands[name](...args);
   }
   function group(label,cls="fp-controls"){
@@ -230,6 +318,7 @@ var FreePlayUI = (function(){
       return el("p","","CPU"+s.index+"（"+s.pos+"）　"+(profile?.label||"CPU")+(profile?.description?"　"+profile.description:""));
     });
     section.append(disclosure("opponents","卓のCPUとルール", [note("ブラインド 0.5 / 1 BB・レーキ0。各ハンドを100 BBから始め、精算した収支をセッションに通算します。"),...opponents]));
+    section.append(soundButton());
     return section;
   }
   function lobby(m){
@@ -245,7 +334,7 @@ var FreePlayUI = (function(){
     }else{
       section.append(btn("対局を始める",()=>command("start"),{id:"fpStart",cls:"fp-button fp-primary",disabled:m.busy}));
     }
-    section.append(el("h3","fp-subheading","終了したセッション"));
+    section.append(soundButton(),el("h3","fp-subheading","終了したセッション"));
     if(!m.sessions?.length){section.append(note("終了したセッションのハンドと成績がここに残ります。"));return section;}
     const list=el("ul","fp-list");
     for(const s of m.sessions){
@@ -524,6 +613,9 @@ var FreePlayUI = (function(){
       renderedPage=page;restoreFocus="";
     }
   }
-  function render(model,controls){latest=model;commands=controls;paint();}
-  return {render};
+  function render(model,controls){
+    latest=model;commands=controls;paint();
+    soundOnCommit(model).catch(()=>{});
+  }
+  return {render, tabChanged(name){if(name==="play") prepareSound("enter");else silence();}};
 })();
