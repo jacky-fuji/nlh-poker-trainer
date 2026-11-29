@@ -94,7 +94,7 @@ p{margin:0 0 10px}
 /* The rail, seat labels and board share one compact play area. */
 .tablebox{background:linear-gradient(145deg,#193a2e,#122b21);border:1px solid #28493a;border-radius:16px;
   color:#f2f6ee;box-shadow:var(--shadow);overflow:hidden}
-.oval-wrap{position:relative;height:clamp(168px,48vw,230px);max-width:520px;margin:0 auto}
+.oval-wrap{position:relative;height:clamp(168px,min(68vw,32vh),330px);max-width:520px;margin:0 auto}
 .felt-oval{position:absolute;inset:9% 6% 8%;background:radial-gradient(ellipse at 50% 40%,#215c45,#124332 78%);
   border:5px solid #896a46;border-radius:50%;box-shadow:inset 0 0 0 1px #bd9b65,0 2px 6px #071c14}
 .felt-oval::after{content:"";position:absolute;inset:5px;border:1px solid rgba(233,224,171,.22);border-radius:50%;pointer-events:none}
@@ -1283,7 +1283,7 @@ function renderSeats(){
       (st.status?'<span class="pstatus">'+st.status+'</span>':"")+'</div>';
     if(st.betBB){
       /* The wager as chips on the felt, in front of the seat. */
-      var bx=c.x+(50-c.x)*0.24, by=c.y+(48-c.y)*0.24;
+      var bx=c.x+(50-c.x)*0.45, by=c.y+(48-c.y)*0.45;
       html+='<div class="pbet" style="left:'+bx.toFixed(1)+'%;top:'+by.toFixed(1)+'%"><span class="pchip-disc"></span><span class="pbet-amt">'+st.betBB+"BB</span></div>";
     }
   });

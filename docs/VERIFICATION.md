@@ -309,3 +309,22 @@ is specific to the update transition window.
   reset returned every seat to 100 BB. The live-controls verifier's
   advance step now clicks the rebuy button when the hero is busted.
 - Service worker and page release markers bumped together to 13.
+
+### Addendum — branch `muse/table-layout` (2026-11-29, taller tables)
+
+- **More vertical room on both tables.** Free-play felt: clamp(172px,
+  48vw, 220px) → clamp(250px, min(68vw, 40vh), 320px); showdown felt
+  slightly taller again; the ≤360px fixed height goes 166px →
+  min(240px, 38vh) (252px/40vh showdown). Practice oval: clamp(168px,
+  48vw, 230px) → clamp(168px, min(68vw, 32vh), 330px). The vh caps keep
+  the smallest checked viewport (320×568) fitting without scrolling, as
+  the mobile-layout verifier requires; at 390×844 both tables render
+  265px tall. Seat, chip and board positions are percentage-based, so
+  the extra height spreads the seats and wager chips out instead of
+  stretching anything.
+- The practice bet chip's interpolation toward the table centre goes
+  0.24 → 0.45 so the chip clears the seat's status pill on side seats.
+- Verified with 390×844 screenshots in both modes: felts render at
+  265px, chips and badges sit clear of seat labels, no overlaps.
+  scripts/verify-mobile-layout.cjs passes at all its viewports.
+- Service worker and page release markers bumped together to 14.

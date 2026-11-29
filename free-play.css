@@ -59,11 +59,11 @@
 #freePlayPanel .fp-table-title h2, #freePlayPanel .fp-table-title h3 { margin: 0; font-size: 1rem; }
 #freePlayPanel .fp-street { font-size: .81rem; font-weight: 700; color: var(--muted); }
 #freePlayPanel .fp-felt {
-  position: relative; isolation: isolate; width: 100%; height: clamp(172px,48vw,220px);
+  position: relative; isolation: isolate; width: 100%; height: clamp(250px,min(68vw,40vh),320px);
   border-radius: 14px; background: #112e23; color: var(--fp-text);
   overflow: hidden;
 }
-#freePlayPanel .fp-felt.fp-showdown { height: clamp(184px,51vw,232px); }
+#freePlayPanel .fp-felt.fp-showdown { height: clamp(264px,min(72vw,42vh),336px); }
 #freePlayPanel .fp-felt::before {
   position: absolute; z-index: -1; content: ""; inset: 12% 5%;
   border: 3px solid var(--fp-edge); border-radius: 48% / 48%;
@@ -211,7 +211,8 @@
 @media (max-width:360px) {
   #freePlayPanel { margin-top: 5px; }
   #freePlayPanel .fp-panel { padding: 8px; }
-  #freePlayPanel .fp-felt { height: 166px; }
+  #freePlayPanel .fp-felt { height: min(240px,38vh); }
+  #freePlayPanel .fp-felt.fp-showdown { height: min(252px,40vh); }
   #freePlayPanel .fp-seat { width: 21%; }
   #freePlayPanel .fp-action-row { gap: 3px; }
   #freePlayPanel .fp-action-row .fp-button { font-size: .79rem; }
