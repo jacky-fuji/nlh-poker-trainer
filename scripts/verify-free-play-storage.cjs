@@ -76,7 +76,10 @@ async function run() {
     await one.getByRole('alert').waitFor();
     assert.deepEqual(await snapshot(one),before);
     await fold.click();
-    await one.locator('#fpNext:enabled').waitFor();
+    // Folding now settles the hand and deals the next one in the same
+    // commit, so the table moves straight to hand 2 instead of offering Next.
+    await one.locator('#fpTable[data-hand="2"]').waitFor();
+    await one.locator('#fpStar:enabled').waitFor();
     const after = await snapshot(one);
     assert.equal(after.hands.length,1);
     assert.equal(after.hands[0].starred,true);

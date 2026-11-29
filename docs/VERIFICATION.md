@@ -217,3 +217,41 @@ reload offline. In this sandbox, `verify-free-play.cjs` stops at its
 shell does not flip `navigator.onLine` under offline emulation; the same
 stop occurs on unmodified `main`, so it is an environment limit, not a
 regression.
+
+### Addendum — branch `muse/free-play-flow` (2026-11-29, table flow changes)
+
+Requested table-flow changes. No reference data, ranges or solver output
+were altered, and the commit model is unchanged: one hero interaction is
+still exactly one IndexedDB transaction and one revision.
+
+- **CPU actions are shown one at a time.** The controller now hands the UI
+  every intermediate frame of the committed hand, and the table steps
+  through them (about 0.5 s per action, compressed to a ~3 s budget on long
+  sequences; tapping the table or the skip button jumps to the committed
+  state) before the hero's controls unlock. Previously all CPU actions
+  landed at once and it was suddenly the hero's turn again. Sound cues are
+  unchanged: they still fire once per commit (hero action, last audible
+  opponent action, turn alert), as `verify-table-sounds.cjs` specifies.
+- **Folding deals the next hand in the same commit.** The folded hand is
+  settled and recorded exactly as before; the session then advances to the
+  next deal inside the same transaction instead of parking on the result
+  panel behind a Next button. `verify-free-play-storage.cjs` was updated
+  to the new contract (after a fold the table shows the next hand; the
+  history row, star flag, totals and single-revision assertions are
+  unchanged).
+- **Hand history replay reveals all dealt cards**, including folded
+  players'. Live play is untouched: the engine view still hides opponent
+  cards until a showdown, and the replay change only fills cards into
+  review frames built by `inspect()`.
+- Confirmed behaviour, unchanged: every completed hand is written to the
+  history store whether or not it is starred; the star is only a flag and
+  a list filter.
+- Service worker and page release markers bumped together to 11.
+
+Verification on this branch: 81 Node tests pass; the storage scenarios pass
+in full under the new fold contract; a browser play-through confirmed the
+playback state appears before the hero's controls unlock, a fold advances
+straight to the next deal with no Next button, and the replay of the folded
+hand shows all five CPU hands from the first frame. In this sandbox,
+`verify-free-play.cjs` and `verify-table-sounds.cjs` stop at the same
+headless-shell `navigator.onLine` assertions as unmodified `main`.

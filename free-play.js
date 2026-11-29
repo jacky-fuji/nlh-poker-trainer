@@ -7,7 +7,7 @@ const FreePlay = (() => {
   let database, channel, initialized = false, pendingRefresh = false;
   let busy = false, error = '', screen = 'lobby', selected = null, active = null;
   let reviewTask = null;
-  let archives = [], table = null, rows = [], reports = [], summary = null, detail = null, progress = null;
+  let archives = [], table = null, tableFrames = [], rows = [], reports = [], summary = null, detail = null, progress = null;
 
   function connect() {
     if (!database) database = new Promise((resolve, reject) => {
@@ -79,9 +79,17 @@ const FreePlay = (() => {
   }
 
   function showSession(session) {
-    if (!session) { selected = table = null; return; }
+    if (!session) { selected = table = null; tableFrames = []; return; }
     selected = session;
-    table = FreeEngine.view(FreeEngine.replay(session.live.initial, session.live.actions), 0);
+    // Build every intermediate frame so the UI can show the action one step
+    // at a time instead of jumping straight to the hero's next decision.
+    const hand = FreeEngine.newHand(session.live.initial);
+    tableFrames = [FreeEngine.view(hand, 0)];
+    for (const action of session.live.actions) {
+      FreeEngine.act(hand, action);
+      tableFrames.push(FreeEngine.view(hand, 0));
+    }
+    table = tableFrames[tableFrames.length - 1];
   }
 
   function clearReview() {
@@ -98,6 +106,7 @@ const FreePlay = (() => {
     const session = screen === 'lobby' ? active : selected;
     FreePlayUI.render({
       screen, busy, loading:!initialized && busy, error, progress, session:publicSession(session), table,
+      frames:screen === 'table' ? tableFrames : null,
       profiles:[null, ...FreePlayBots.profiles], sessions:archives, hands:rows.map(row => ({
         number:row.number, net:row.net, position:row.position, cards:row.cards, pot:row.pot, starred:row.starred
       })), summary, detail
@@ -159,7 +168,7 @@ const FreePlay = (() => {
         sessions.put(session);
         if (!previous) meta.put(session.id, 'active');
         if (session.status === 'ended' && previous?.status !== 'ended') meta.delete('active');
-        if (completed) hands.add(completed);
+        for (const record of [completed].flat()) if (record) hands.add(record);
         if (toggle !== null) {
           const request = hands.get([session.id, toggle]);
           request.onsuccess = () => {
@@ -221,7 +230,20 @@ const FreePlay = (() => {
     if (hand.done || hand.actor !== 0) throw conflict();
     FreeEngine.act(hand, action);
     applySteps(hand);
-    await save(session, previous, {completed:capture(session, hand)});
+    const record = capture(session, hand);
+    if (action.type === 'fold' && record) {
+      // Folding ends the hero's part in the hand: settle it and deal the
+      // next hand in the same commit, instead of making the player watch
+      // the CPUs finish and press Next. The folded hand is still recorded
+      // and can be reviewed from the history.
+      session.number += 1;
+      session.starred = false;
+      const upcoming = nextDeal(session.number, (hand.button + 1) % 6);
+      const extra = capture(session, upcoming);
+      await save(session, previous, {completed:[record, extra].filter(Boolean)});
+      return;
+    }
+    await save(session, previous, {completed:record});
   }
 
   async function next() {
@@ -338,6 +360,10 @@ const FreePlay = (() => {
       FreeEngine.act(hand, action);
       frames.push(FreeEngine.view(hand, 0));
     }
+    // A hand history is for study: reveal every seat's dealt cards in the
+    // replay, including players who folded. Live play still hides them.
+    const dealt = hand.seats.map(s => s.cards.slice());
+    for (const frame of frames) frame.seats.forEach((seat, i) => { seat.cards = dealt[i].slice(); });
     detail = {number, frames, analysis:reports.find(r => r.number === number), starred:row.starred};
   }
 
