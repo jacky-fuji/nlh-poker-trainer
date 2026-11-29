@@ -2,7 +2,7 @@
    practice bank is on this device. navigator.onLine cannot tell us that. */
 (function () {
   'use strict';
-  const RELEASE = 7;
+  const RELEASE = 8;
   const status = document.getElementById('offlineStatus');
   const retry = document.getElementById('offlineRetry');
   const messages = {
@@ -69,17 +69,25 @@
       }
       const ready = await checkCache(candidate, repairRequested);
       if (ticket !== latestCheck) return;
-      const analysisStyles = new URL('stats-analysis.css', document.baseURI).href;
       // Some browsers still attach an empty CSSStyleSheet after a failed request.
-      const analysisSheet = Array.from(document.styleSheets).find(sheet => sheet.href === analysisStyles);
+      const sheets = Array.from(document.styleSheets);
+      const stylesReady = ['stats-analysis.css', 'free-play.css'].every(file => {
+        const url = new URL(file, document.baseURI).href;
+        return sheets.some(sheet => sheet.href === url && sheet.cssRules.length > 0);
+      });
       const completePage = typeof FLOP_MATCHUPS !== 'undefined' && typeof POSITION_SOLUTIONS !== 'undefined'
         && typeof STACK_DRILLS !== 'undefined' && typeof ComparisonPractice !== 'undefined'
         && typeof PracticeAnalysis !== 'undefined' && typeof PracticeAnalysisUI !== 'undefined'
-        && analysisSheet?.cssRules.length > 0;
+        && typeof FreeEngine !== 'undefined' && typeof FreePlayBots !== 'undefined'
+        && typeof FreePlayReview !== 'undefined' && typeof FreePlayPostflop !== 'undefined'
+        && typeof FreePlayFlopData !== 'undefined' && typeof FreePlayFlopReference !== 'undefined'
+        && typeof FreePlayRiverReference !== 'undefined'
+        && typeof FreePlayUI !== 'undefined' && typeof FreePlay !== 'undefined' && stylesReady;
       if (ready && !completePage) {
         // A script on this open page may have failed before the worker
         // cached a complete copy. Preserve feedback and edits on this page.
-        const hasWork = window.statsChangedThisPage || Object.keys(window.custom || {}).length;
+        const hasWork = window.statsChangedThisPage || Object.keys(window.custom || {}).length
+          || document.querySelector('#view-play.active #fpTable, #view-play.active #fpReplay');
         if (repairRequested && workers.controller && !hasWork) {
           repairRequested = false;
           location.reload();

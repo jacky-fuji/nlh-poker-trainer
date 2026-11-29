@@ -83,3 +83,21 @@ The verification report documents both calculations. [Verification](VERIFICATION
   [Exercises and chip accounting](../stack-drills.js)
 
 Heads-up preflop, vs-open and vs-3-bet chart frequencies are outside the current bank.
+
+## Free play reference games
+
+The table is a six-player, 100BB cash game with 0.5/1BB blinds and zero rake. Each hand resets all six stacks to 100BB, with the button moving clockwise and profits carried on the session ledger. The CPU profiles vary their entering ranges, calls, bluffing, sizing and slow-playing. Their decisions use their own two cards, public actions and sampled hypothetical holdings. Their private cards and the runout never enter a hero decision assessment.
+
+**Preflop.** The reviewer uses the original 6-max Sharkling RFI chart above when action folds to the hero. The app's reference open is 2.5BB outside the blinds and 3BB in the SB. The reference supplies frequencies, including SB's combined non-raise frequency. It does not publish action EVs, the exact rake or its exact sizing tree. Other opens and sizes may still show contextual frequencies. Review labels state which actual choices can be compared.
+
+**BTN versus BB flop.** All players start at 100BB. BTN opens to 2.5BB, BB alone calls and checks the flop, with 5.5BB in the pot. BTN checks or bets 2BB. BB folds or calls, then both players check down. The priors use the original BTN opening weights, and an illustrative BB range weighted uniformly within the following classes.
+
+`22–JJ, A2s–AQs, K5s+, Q7s+, J7s+, T7s+, 97s+, 86s+, 75s+, 64s+, 54s, A8o–AQo, KTo+, QTo+, JTo, T9o, 98o`
+
+The ranks A72, K94, Q83, J74, T62, 987, AK5, QJ4, T95, 876, 654 and K83 are each solved in all five distinct suit patterns. They cover 768 physical flops. For each non-overlapping pair of private combinations the generator enumerates all 990 turn/river outcomes and splits ties. It solves the two-player zero-sum game using linear programming, then checks both players' independent best responses against the rounded frequency table. All EVs use the moment of the decision as the origin. Scores use a 0.005BB deadband. Cards outside either player's prior, mismatched sizes, and other boards remain outside this model. Dealing in the actual table is independent of model coverage. [Flop model generator](../scripts/generate-free-play-flops.py)
+
+**BTN versus BB river.** The same six-seat opening and defending priors are used in heads-up single-raised pots where BB checks the river. This model takes the actual board, pot and effective wager. After a check, the available bet is half pot, rounded into playable chips and clipped to legal bounds. When assessing the BB response, the actual observed bet sets the single sizing. The available reply is fold or call. The model removes blocked cards and updates BB's opponent range for the river wager. It does not infer a range from the earlier flop/turn actions, a CPU profile, or any unrevealed card. An offline worker solves this restricted game and computes a best-response gap. An uncertain action comparison stays unranked. [River model and grading tolerance](../free-play-postflop.js)
+
+**Other heads-up rivers.** As an additional board-based reference, both players may hold any two legal cards, with compatible deals weighted equally. This deliberately leaves their preflop and postflop range selection unspecified. The heads-up model uses the actual pot and effective wager. With a single permitted bet and no raises, the first player may check or bet. After a check the second player may check or bet. A defender chooses fold or call. Actual prior investment and folded chips in the pot are respected. Multiway action and ineligible side pots fall outside these assumptions. The review labels this as a uniform-range reference and counts its comparisons separately. [Uniform-range river model](../free-play-river-reference.js)
+
+The review shows the observed player's actual decision, model frequencies and the number of comparable decisions across the session. For RFI and the conditional models, differing CPU tendencies, realized winnings and a single low-frequency but supported move do not establish a mistake. Multiway play, unmatched betting lines and turn decisions can still be replayed in full.

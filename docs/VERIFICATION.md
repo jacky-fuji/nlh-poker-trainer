@@ -139,3 +139,38 @@ The portrait browser checks open BTN and its 169-cell hand map with real control
 
 - The new comparison game models hidden hands and weighted ranges on the flop. Smaller bet sizes, turn/river decisions and rake would require new solutions for the extended game.
 - A dedicated mixed-frequency drill could repeat the same position and hand enough times for a hand-specific frequency comparison. The current analysis uses the mixed decisions from ordinary practice.
+
+## Six-seat free play
+
+The free-play and training tabs use separate entry points and storage. Reference comparisons use the hero's public decision-time snapshot. Full-deck seeds and histories are used to reconstruct the table, while a CPU or a reviewer receives only information visible to that seat.
+
+| Check | Method |
+| --- | --- |
+| Hand evaluator | Enumerate all 2,598,960 five-card hands, reproduce 7,462 equivalence classes and compare sampled six- and seven-card hands with a separate best-five evaluator. |
+| Rules and payouts | Play 10,000 seeded hands with mixed stacks. Reconstruct each public betting ledger and check 128,965 legal decisions, chip conservation and identical replay. The sample contains 8,668 showdowns, 4,210 hands with side pots, 533 split pots and 4,644 refunds. Test short raises, reopening and odd chips separately. |
+| CPU play | Give each CPU only its acting-seat observation. Fixed-seed matched situations check that loose aggression, calling and trapping give distinct action frequencies. Whole games validate that the resulting decisions are legal. |
+| RFI review | Replay all 169 classes at each of five opening seats with both an open and a fold (1,690 finished hands). Check SB non-raises, unsupported sizes, mixed strategies and absence of an RFI EV. |
+| Flop reference | Regenerate 60 suit-canonical model solutions. Verify 57,320 private-hand decision rows, all 768 physical flops in scope and 9,216 seat/order lookups. Independently enumerate complete turn/rivers and ties against opponent ranges for a matched BTN and BB hand. |
+| River reference | Compare public-range calculations and action EVs with direct compatible private-pair enumeration. Verify blockers, effective bet, split pots and numerical grading limits. |
+| Storage | Use two browser tabs racing to start one session and edit a bookmark. Abort a payout transaction after the session write. Verify every hand, balance and bookmark remains at the previous commit and that retry pays out exactly once. |
+| Phone and offline | Use portrait Chromium and a separately installed standalone PWA. Stop the HTTP server, restart the app mid-hand, compare the resumed table with the previous commit, play 100 hands through the visible buttons, and reconcile the review with its persisted history. |
+
+The code for the mathematical checks and the permanent browser scenarios is included in the repository. [Engine tests](../tests/free-play-engine.test.cjs) · [CPU tests](../tests/free-play-bots.test.cjs) · [Flop reference tests](../tests/free-play-flop-reference.test.cjs) · [River reference tests](../tests/free-play-postflop.test.cjs) · [Free play browser verification](../scripts/verify-free-play.cjs)
+
+The neutral river solver was compared to a separate dense traversal of all 1,070,190 ordered compatible private-hand pairs, covering all four decision points, fold/call values and best-response gains. Additional tests cover a shared winning board, unmatched covering bets and action sequences excluded by the model. [Independent river test](../tests/free-play-river-reference.test.cjs)
+
+### How often a normally dealt decision can be assessed
+
+A deterministic 4,000-hand six-seat sample uses one standard-profile player in the human seat and the five table CPU profiles elsewhere. The button rotates. The game draws ordinary decks independently of the reference bank. These numbers represent that policy and seed.
+
+| Hero decision | Decisions | Comparisons |
+| --- | ---: | ---: |
+| Preflop | 4,044 | 1,856 original RFI chart |
+| Flop | 1,254 | 0 |
+| Turn | 1,078 | 0 |
+| River | 897 | 198 |
+| All streets | 7,273 | 2,054 (28.24%) |
+
+Eight flop decisions reached the specified betting line. None also matched a solved board. The river returned frequencies and EVs for 593 decisions. Of these, 198 choices could be compared, 232 were within the model's numerical uncertainty and 163 took an action or size outside its tree. Four of the 198 comparisons used the BTN/BB model and 194 used the separately labeled uniform-range model. In total 1,993 hands contained a comparable decision and 195 contained a postflop action with a numerical EV comparison. All hands can be replayed. [Reproduce the sample](../scripts/verify-free-play-sample.cjs)
+
+At release, 81 Node tests passed. The installed Chromium run covered v7 to v8 upgrade, a cold standalone launch without the server and a resumed 100-hand session. Touch layouts were exercised at 320×568, 360×640 and 390×844. These browser runs used Linux Chromium with mobile viewports and emulated touch. Physical Android hardware was not part of this verification.

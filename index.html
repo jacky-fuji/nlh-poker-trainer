@@ -13,6 +13,7 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
 <link rel="stylesheet" href="stats-analysis.css" />
+<link rel="stylesheet" href="free-play.css" />
 <title>Poker GTO Trainer</title>
 <style>
 :root{
@@ -56,7 +57,7 @@ p{margin:0 0 10px}
 /* tabs */
 .app-header{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;
   background:var(--bg);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 2px}
-.tabs{display:flex;align-items:center;flex:1 1 191px;max-width:340px}
+.tabs{display:flex;align-items:center;flex:1 1 232px;max-width:380px}
 .tabs button{flex:auto;min-width:44px;min-height:44px;padding:5px 3px;border:0;border-bottom:3px solid transparent;
   background:transparent;color:var(--muted);font-weight:700;font-size:.86rem;white-space:nowrap}
 .tabs button[aria-selected="true"]{border-bottom-color:var(--gold);color:var(--ink)}
@@ -349,6 +350,7 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
   <header class="app-header">
     <nav class="tabs" role="tablist" aria-label="画面切替">
       <button role="tab" id="tab-train" aria-selected="true" data-view="train">練習</button>
+      <button role="tab" id="tab-play" aria-selected="false" data-view="play" aria-controls="view-play">対局</button>
       <button role="tab" id="tab-range" aria-selected="false" data-view="range">レンジ表</button>
       <button role="tab" id="tab-learn" aria-selected="false" data-view="learn">学ぶ</button>
       <button role="tab" id="tab-stats" aria-selected="false" data-view="stats">成績</button>
@@ -532,6 +534,10 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
   </section>
 
   <!-- ============ RANGE ============ -->
+  <section class="view" id="view-play" aria-labelledby="tab-play">
+    <div id="freePlayPanel"><p class="small" role="status">対局を準備しています…</p></div>
+  </section>
+
   <section class="view" id="view-range">
     <h2>オープンレンジ（RFI）</h2>
     <p class="small">ポジションを選ぶと13×13のレンジ表が切り替わります。頻度は出典チャートの実数値そのままです（6-max＝Sharklingのソルバー解で混合頻度つき／9-max＝PokerMadmanの純粋戦略レンジ）。色が濃いほどレイズ頻度が高く、薄いセルは混合戦略です。<strong>セルをタップすると頻度を 0% → 50% → 100% と編集でき、練習にも反映されます</strong>（編集したセルは金枠で表示され、出典値からの変更であることが分かります）。</p>
@@ -665,6 +671,15 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
 <script src="comparison-ui.js"></script>
 <script src="stats-analysis.js"></script>
 <script src="stats-analysis-ui.js"></script>
+<script src="free-play-engine.js"></script>
+<script src="free-play-bots.js"></script>
+<script src="free-play-flop-data.js"></script>
+<script src="free-play-flop-reference.js"></script>
+<script src="free-play-river-reference.js"></script>
+<script src="free-play-postflop.js"></script>
+<script src="free-play-review.js"></script>
+<script src="free-play-ui.js"></script>
+<script src="free-play.js"></script>
 <script>
 "use strict";
 /* ================= Range data (source-based) =================
@@ -1858,6 +1873,10 @@ function showView(name){
     b.setAttribute("aria-selected",b.getAttribute("data-view")===name?"true":"false");
   });
   document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("active",v.id==="view-"+name); });
+  if(name==="play"){
+    if(typeof FreePlay!=="undefined" && typeof FreePlayUI!=="undefined") FreePlay.open();
+    else $("freePlayPanel").textContent="対局を読み込めませんでした。接続後に再読み込みしてください。";
+  }
   if(name==="range") renderRange();
   if(name==="learn") renderLearn();
   if(name==="stats") renderStats();

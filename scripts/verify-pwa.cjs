@@ -22,7 +22,8 @@ const HISTORIC_RELEASES = {
   v3: '58e625756e4ae75aa71dbaed15d907f7293c8dee',
   v4: '69be40464ea563d909f70e2563e8125d3bdcacb8',
   v5: '1c986cf5c094336218ddb41c9bc03b99c7b69d38',
-  v6: '1f734ebce405d9324606d2102ed5950da0299548'
+  v6: '1f734ebce405d9324606d2102ed5950da0299548',
+  v7: 'abc7e4450b17996381daef4f16282cc35e1c3331'
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
@@ -32,7 +33,7 @@ const MIME = {
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 class Site {
-  constructor() {
+  constructor(releases = HISTORIC_RELEASES) {
     this.release = 'current';
     this.blockedFile = null;
     this.failures = 0;
@@ -44,7 +45,7 @@ class Site {
         this.archives.current.set(entry.name, fs.readFileSync(path.join(ROOT, entry.name)));
       }
     }
-    for (const [release, commit] of Object.entries(HISTORIC_RELEASES)) {
+    for (const [release, commit] of Object.entries(releases)) {
       const files = execFileSync('git', ['ls-tree', '--name-only', commit], {cwd: ROOT, encoding: 'utf8'});
       const archive = new Map();
       for (const file of files.trim().split('\n').filter(file => MIME[path.extname(file)])) {
@@ -111,11 +112,11 @@ function isolatedOsEnvironment(profile) {
   return {...process.env, XDG_DATA_HOME: data, XDG_CONFIG_HOME: config, XDG_CACHE_HOME: cache};
 }
 
-async function openProfile(profile, offline = false) {
+async function openProfile(profile, offline = false, device = {}) {
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: chromiumPath(), headless: true, offline,
     env: withInstalledApp ? isolatedOsEnvironment(profile) : undefined,
-    viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2
+    viewport: {width: 375, height: 812}, isMobile: true, hasTouch: true, deviceScaleFactor: 2, ...device
   });
   context.setDefaultTimeout(15000);
   return context;
@@ -228,7 +229,7 @@ async function recordFirstAnalyzedHand(page, previous) {
   await ready(page);
   await assertScores(page, expected);
   await verifyTargetedReview(page, target);
-  console.log('PASS  v6 scores and original miss cards migrate without invented analytics; a new v7 cycle mistake has working targeted review after reload.');
+  console.log('PASS  v6 scores and original miss cards migrate without invented analytics; a new cycle mistake has working targeted review after reload.');
   return {expected, target};
 }
 
@@ -387,7 +388,8 @@ async function contentsOfCurrentCache(page, site) {
     const required = new Set([reg.scope, startUrl, manifestUrl, ...icons.map(icon => icon.href),
       ...Array.from(document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"],link[rel="stylesheet"],link[rel="preload"]'), link => link.href),
       ...Array.from(document.querySelectorAll('script[src]'), script => script.src)]);
-    const cacheName = 'nlh-poker-trainer-v7:' + reg.scope;
+    required.add(new URL('free-play-review-worker.js', reg.scope).href);
+    const cacheName = 'nlh-poker-trainer-v8:' + reg.scope;
     if (!(await caches.has(cacheName))) throw new Error('Missing release cache: ' + cacheName);
     const cache = await caches.open(cacheName);
     for (const request of await cache.keys()) required.add(request.url);
@@ -418,7 +420,7 @@ async function upgradeTest(site, profile, previous) {
   const legacyCache = 'nlh-poker-trainer-' + previous + (previous === 'v3' ? '' : ':' + site.url);
   const sibling = new URL('/sibling-trainer/', site.url).href;
   const keptCaches = ['other-offline-app', 'nlh-poker-trainer-v3', 'nlh-poker-trainer-v4:' + sibling,
-    'nlh-poker-trainer-v8:' + site.url];
+    'nlh-poker-trainer-v9:' + site.url];
   let context = await openProfile(profile);
   let installedId;
   let legacyScores;
@@ -432,7 +434,7 @@ async function upgradeTest(site, profile, previous) {
     const legacyId = (await legacySession.send('Page.getAppId')).appId;
     await legacySession.detach();
     assert.equal(legacyId, new URL('index.html', site.url).href);
-    if (withInstalledApp && previous === 'v6') {
+    if (withInstalledApp && ['v6', 'v7'].includes(previous)) {
       await installStandalone(context, legacyId, site.url);
       installedId = legacyId;
     }
@@ -443,19 +445,22 @@ async function upgradeTest(site, profile, previous) {
       }
     }, keptCaches);
     site.release = 'current';
-    site.blockedFile = previous === 'v6' ? 'stats-analysis-ui.js' : 'position-solutions.js';
+    const interruptedAsset = {v6: 'stats-analysis-ui.js', v7: 'free-play-review-worker.js'};
+    site.blockedFile = interruptedAsset[previous] || 'position-solutions.js';
     const failedBefore = site.failures;
     assert.equal(await updateWorker(page), 'redundant', 'incomplete update must not activate');
     assert.ok(site.failures > failedBefore, 'the interrupted asset must actually be requested');
-    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v7:' + scope})), site.url),
-      'failed install must not publish a partially populated v7 shell');
+    assert.ok(await page.evaluate(async scope => !(await caches.match(scope, {cacheName: 'nlh-poker-trainer-v8:' + scope})), site.url),
+      'failed install must not publish a partially populated v8 shell');
     await site.stop();
     await context.setOffline(true);
     const oldPage = await page.reload();
     assert.ok(oldPage.fromServiceWorker(), 'earlier worker should still serve the old page offline');
     assert.equal(sha256(await oldPage.body()), sha256(site.archives[previous].get('index.html')), 'old release must remain complete');
     if (previous !== 'v3') await ready(page);
-    if (previous === 'v6') {
+    if (previous === 'v7') {
+      legacyScores = await scoreAcrossTabs(page, site);
+    } else if (previous === 'v6') {
       await page.locator('#segFormat [data-f="9max"]').click();
       const miss = await currentRfi(page);
       await page.locator('#actionRow [data-a="call"]').click();
@@ -488,7 +493,8 @@ async function upgradeTest(site, profile, previous) {
       assert.deepEqual(await status(), {version: 4, release: 5, ready: true});
       assert.deepEqual(await status(6), {version: 4, release: 6, ready: true});
       assert.deepEqual(await status(7), {version: 4, release: 7, ready: true});
-      assert.deepEqual(await status(8), {version: 4, release: 7, ready: true});
+      assert.deepEqual(await status(8), {version: 4, release: 8, ready: true});
+      assert.deepEqual(await status(9), {version: 4, release: 8, ready: true});
     }
     await page.reload();
     await ready(page);
@@ -505,16 +511,17 @@ async function upgradeTest(site, profile, previous) {
     }, keptCaches);
     assert.deepEqual(preserved, keptCaches.map(() => 'sibling data'), 'other apps and newer installers retain their data');
     assert.ok(await page.evaluate(async ({name, scope}) => !(await caches.match(scope, {cacheName: name})),
-      {name: legacyCache, scope: site.url}), 'v7 retires its earlier cached shell');
-    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v7 with the same app ID and preserves other caches.');
-    const migrated = legacyScores && await recordFirstAnalyzedHand(page, legacyScores);
+      {name: legacyCache, scope: site.url}), 'v8 retires its earlier cached shell');
+    console.log('PASS  ' + previous + ' remains playable after a failed upgrade. Retrying installs v8 with the same app ID and preserves other caches.');
+    const migrated = previous === 'v6' ? await recordFirstAnalyzedHand(page, legacyScores) : {expected: legacyScores};
+    if (previous === 'v7') await assertScores(page, legacyScores, true);
     if (installedId) {
       await clearHttpCache(page);
       await context.close();
       context = null;
       await site.stop();
       context = await openProfile(profile, true);
-      await verifyInstalledLaunch(context, installedId, site, 'v6 installation upgraded to v7', migrated.expected, migrated.target);
+      await verifyInstalledLaunch(context, installedId, site, previous + ' installation upgraded to v8', migrated.expected, migrated.target);
       await site.start();
     }
   } finally {
@@ -725,10 +732,22 @@ async function interruptedAnalysisAsset(site, profile, file) {
       return document.querySelector('link[href="stats-analysis.css"]').sheet?.cssRules.length > 0;
     }, file);
     assert.equal(await isLoaded(), false, file + ' must be missing from the interrupted document');
+    const handView = () => page.locator('#fpTable').evaluate(table => ({
+      number: table.dataset.hand, street: table.dataset.street, pot: table.querySelector('#fpPot').textContent,
+      cards: Array.from(table.querySelectorAll('.fp-card'), card => card.textContent)
+    }));
+    let runningHand;
     if (file.endsWith('.js')) {
       await page.locator('#tab-stats').click();
       assert.match(await page.locator('#practiceAnalysis').innerText(), /分析.*読み込めません/);
       await page.locator('#tab-train').click();
+    } else {
+      // Only the separate analytics stylesheet was interrupted. A user
+      // can already have a live hand before retrying offline preparation.
+      await page.locator('#tab-play').click();
+      await page.locator('#fpStart').click();
+      await page.locator('#fpTable').waitFor();
+      runningHand = await handView();
     }
     if (previousAnalysis) {
       await page.locator('#segFormat [data-f="9max"]').click();
@@ -740,14 +759,20 @@ async function interruptedAnalysisAsset(site, profile, file) {
     }
     site.blockedFile = null;
     await page.locator('#offlineRetry').click();
-    if (previousAnalysis) {
+    if (previousAnalysis || runningHand) {
       await page.locator('#offlineStatus[data-state="reload"]').waitFor();
+      assert.equal(await page.evaluate(() => performance.timeOrigin), started, 'current work remains open until confirmation');
       await page.locator('#offlineRetry').click();
     }
     await ready(page);
     assert.notEqual(await page.evaluate(() => performance.timeOrigin), started,
       'a ready cache must reopen the incomplete document after an explicit retry');
     assert.equal(await isLoaded(), true);
+    if (runningHand) {
+      await page.locator('#tab-play').click();
+      await page.locator('#fpTable').waitFor();
+      assert.deepEqual(await handView(), runningHand);
+    }
     await page.locator('#tab-stats').click();
     await page.locator('#analysisFormat').waitFor();
     if (previousAnalysis) {
@@ -778,6 +803,37 @@ async function installStandalone(context, manifestId, installUrl) {
   }
 }
 
+async function interruptedTableAsset(site, profile, file) {
+  site.release = 'current';
+  site.blockedFile = file;
+  const failures = site.failures;
+  const context = await openProfile(profile);
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(site.url);
+    await page.locator('#offlineStatus[data-state="error"]').waitFor();
+    assert.ok(site.failures > failures);
+    const started = await page.evaluate(() => performance.timeOrigin);
+    if (file.endsWith('.js') && file !== 'free-play-review-worker.js') {
+      await page.locator('#tab-play').click();
+      assert.match(await page.locator('#freePlayPanel').innerText(), /読み込/);
+      await page.locator('#tab-train').click();
+    }
+    site.blockedFile = null;
+    await page.locator('#offlineRetry').click();
+    await ready(page);
+    if (file !== 'free-play-review-worker.js') assert.notEqual(await page.evaluate(() => performance.timeOrigin), started);
+    await page.locator('#tab-play').click();
+    await page.locator('#fpStart').waitFor();
+    assert.deepEqual(errors, [], 'interrupted table asset prevented recovery: ' + file);
+    console.log('PASS  missing ' + file + ' blocks install; explicit retry restores the complete practice table.');
+  } finally {
+    await context.close();
+  }
+}
+
 async function uninstallAndClose(context, profile, manifestId) {
   try {
     if (manifestId) {
@@ -791,7 +847,7 @@ async function uninstallAndClose(context, profile, manifestId) {
   }
 }
 
-async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores, targetReview) {
+async function launchStandalone(context, manifestId) {
   const control = await context.browser().newBrowserCDPSession();
   try {
     const [app] = await Promise.all([
@@ -799,6 +855,15 @@ async function verifyInstalledLaunch(context, manifestId, site, origin, expected
       control.send('PWA.launch', {manifestId})
     ]);
     await app.waitForURL(manifestId);
+    return app;
+  } finally {
+    await control.detach();
+  }
+}
+
+async function verifyInstalledLaunch(context, manifestId, site, origin, expectedScores, targetReview) {
+  const app = await launchStandalone(context, manifestId);
+  try {
     await ready(app);
     assert.ok(await app.evaluate(() => matchMedia('(display-mode: standalone)').matches));
     assert.equal(await app.evaluate(() => navigator.onLine), false);
@@ -826,12 +891,13 @@ async function verifyInstalledLaunch(context, manifestId, site, origin, expected
       assert.equal(await sessionTotal(app), before + 1);
     }
     const updated = await app.evaluate(() => stats);
-    await app.close();
+    await app.locator('#tab-play').click();
+    await app.locator('#fpStart').waitFor();
     const restored = expectedScores ? ', restored the pre-shutdown scores and exact RFI hand,' : '';
     console.log('PASS  ' + origin + ' cold-launched in a standalone window' + restored + ' and scored both comparison themes offline.');
     return updated;
   } finally {
-    await control.detach();
+    await app.close();
   }
 }
 
@@ -893,7 +959,7 @@ async function freshInstallAndColdLaunch(site, profile) {
     const probe = await context.newPage();
     await assert.rejects(probe.goto(new URL('/uncached-network-probe', startUrl).href), /net::ERR_/);
     await probe.close();
-    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v7 installation', savedScores);
+    if (installedId) savedScores = await verifyInstalledLaunch(context, installedId, site, 'fresh v8 installation', savedScores);
     page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -929,6 +995,11 @@ async function main() {
     for (const file of ['stats-analysis.js', 'stats-analysis-ui.js', 'stats-analysis.css']) {
       await interruptedAnalysisAsset(site, path.join(temp, 'interrupted-' + file), file);
     }
+    for (const file of ['free-play-engine.js', 'free-play-bots.js', 'free-play-review.js', 'free-play-postflop.js',
+      'free-play-flop-data.js', 'free-play-flop-reference.js', 'free-play-river-reference.js',
+      'free-play-ui.js', 'free-play.js', 'free-play-review-worker.js', 'free-play.css']) {
+      await interruptedTableAsset(site, path.join(temp, 'interrupted-' + file), file);
+    }
     for (const scenario of ['scored', 'edited', 'saved']) {
       await retryWithSessionWork(site, path.join(temp, scenario), scenario);
     }
@@ -939,4 +1010,5 @@ async function main() {
   }
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = {Site, openProfile, clearHttpCache, ready, installStandalone, launchStandalone, uninstallAndClose};

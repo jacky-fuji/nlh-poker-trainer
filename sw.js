@@ -1,13 +1,17 @@
-/* Activate a release only when the trainer, its question banks and its
-   analysis dashboard are all available for an offline launch. */
+/* Activate only after the drills, analysis and entire practice table have
+   been saved for an offline launch. */
 const SCOPE = self.registration.scope;
 const PREFIX = 'nlh-poker-trainer-v';
-const RELEASE = 7;
+const RELEASE = 8;
 const CACHE_NAME = PREFIX + RELEASE + ':' + SCOPE;
 const SHELL = [
   './', 'index.html', 'flop-matchups.js', 'position-solutions.js',
   'stack-drills.js', 'comparison-ui.js', 'stats-analysis.js',
   'stats-analysis-ui.js', 'stats-analysis.css', 'offline-ready.js',
+  'free-play-engine.js', 'free-play-bots.js', 'free-play-review.js',
+  'free-play-flop-data.js', 'free-play-flop-reference.js', 'free-play-river-reference.js',
+  'free-play-postflop.js', 'free-play-review-worker.js', 'free-play-ui.js',
+  'free-play.js', 'free-play.css',
   'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'
 ].map(path => new URL(path, SCOPE).href);
 const SHELL_URLS = new Set(SHELL);
@@ -62,10 +66,10 @@ async function offlineReady(repair) {
 
 self.addEventListener('message', event => {
   if (event.data?.type !== 'nlh-offline-status' || !event.ports[0]) return;
-  // These open documents require their own readiness version. v7 includes
-  // their complete shell. Never certify a newer release than this worker.
+  // Older open documents require an exact readiness version, including
+  // the unversioned v4/v5 request. v8 includes their complete shells.
   const requested = event.data.release;
-  const release = requested === undefined ? 5 : requested === 6 ? 6 : RELEASE;
+  const release = requested === undefined ? 5 : [6, 7].includes(requested) ? requested : RELEASE;
   const reply = ready => event.ports[0].postMessage({version: 4, release, ready});
   event.waitUntil(offlineReady(event.data.repair === true).then(reply, () => reply(false)));
 });

@@ -20,6 +20,15 @@ The trainer measures chips in big blinds (BB). It uses a 0.5BB small blind and a
 - **Score tracking** — The **成績** tab shows cumulative answers, accuracy, the current and longest correct streak, per-position results and recent RFI mistakes. It saves each graded answer to local storage and restores scores on reopen. **成績をリセット** clears scores, analysis and mistakes after confirmation.
 - **Practice analysis** — In **成績 → RFIの判断分析**, choose the table format and dealing mode. The position bars show wrong answers by category. Open a position to see the relevant opportunity counts, example hands and targeted review. Mixed decisions compare actual raises with the sum of the chart frequencies on the same decisions. The flop summary shows costly calls and folds and their total expected-value gap in BB.
 
+## 対局（6人卓フリープレイ）
+
+「対局」からセッションを開始すると、自分と5人のCPUが1卓を囲みます。各ハンドは全員100BB、ブラインドは0.5/1BB、レーキはゼロです。ボタンが1席ずつ移動し、精算した収支はセッションに累積します。フォールド後も同じ卓のCPUが最後までプレイします。「次のハンド」で次の配札に進みます。サイズ指定はそのストリートでの合計額を0.5BB刻みで入力します。
+
+- レギュラー、タイト、コーリングステーション、ルースアグレッシブ、トラッパーが対戦相手です。各CPUは自分の手札、公開ボード、アクションと残りスタックを使って判断します。
+- 気になるハンドに☆を付けておき、「一時停止」またはハンド完了後の「セッション終了」で振り返ります。各席のVPIP・PFR・3ベット、収支と対象件数を確認できます。ハンド履歴を1手ずつ再生し、自分の判断に直接移動できます。
+- 元の6-maxオープン表、BTN対BBの限定フロップモデル、条件が合うヘッズアップのリバーモデルを、実際の判断時点に照合します。参照戦略と選択できるサイズ、EVを比較できる範囲は局面ごとに表示します。リバーで両者のレンジを一様と仮定した参考値は、集計でも件数を区別します。相手CPUに合わせた最適反応は採点に含みません。[参照の条件](docs/SOURCES.md#free-play-reference-games)
+- 現在のハンド、完了した対局、履歴と☆はこの端末のIndexedDBに保存します。次に「対局」を開くと進行中のハンドから再開できます。「オフライン準備完了」後は、対局も履歴の解析も通信なしで使えます。
+
 ## Data sources & assumptions
 
 RFI frequencies come from the following published charts. For the BTN vs BB comparison, the repository includes its own illustrative ranges, game definition, solver and independent verifier.
@@ -79,6 +88,8 @@ node scripts/verify-position-solutions.cjs
 The tests exercise the app's answer handlers and compare showdown equities and strategies to independent calculations. To reproduce the position data, use `python3 scripts/generate-position-solutions.py --check` with NumPy and SciPy.
 
 With Playwright and Chromium available, run `node scripts/verify-mobile-layout.cjs` to check portrait layouts and keyboard access. Run `node scripts/verify-pwa.cjs` to check offline preparation, upgrades, a cold launch and recovery of saved scores. On Linux, add `--installed` to test both fresh and upgraded installations in standalone windows with the server stopped.
+
+To reproduce the free-play flop pack, run `python3 scripts/generate-free-play-flops.py --check` with NumPy and SciPy. To exercise the actual table, run `node scripts/verify-free-play.cjs --installed` on Linux and `node scripts/verify-free-play-storage.cjs` for storage conflicts and interrupted payouts. The seeded coverage sample is available through `node scripts/verify-free-play-sample.cjs`.
 
 See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the latest results.
 

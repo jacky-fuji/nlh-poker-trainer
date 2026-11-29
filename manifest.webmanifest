@@ -4,7 +4,7 @@
   "name": "NLH Poker Trainer",
   "short_name": "Poker Trainer",
   "lang": "ja",
-  "description": "機内でも使えるNLHキャッシュの練習帳。RFI、フロップ、ポジションとスタックの判断を練習できます。",
+  "description": "機内でも使えるNLHキャッシュの練習帳。6人卓でCPUと対局し、機内でハンド履歴を振り返れます。RFIやフロップの練習にも対応します。",
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#0b3d2e",
