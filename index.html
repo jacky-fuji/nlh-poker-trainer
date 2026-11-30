@@ -632,12 +632,12 @@ footer{margin-top:26px;font-size:.78rem;color:var(--muted)}
         <li><span class="tag">照合資料</span>GTO Mentor の100bb 6-maxチャートでは UTG 17% / BTN 35.1%、BTNの87oはレイズ10%と、主資料とは数値が割れます。ソルバーの前提（レーキ設定やゲームツリー）が違えば解も変わるためで、本アプリは混在を避けて Sharkling に統一しています。</li>
         <li><span class="tag">RFIの前提</span>開始時の有効スタックは100BB。練習のオープンサイズは通常2.5BB、SBは3BBです。サイズを変えても同じ掲載レンジでアクションを採点します。</li>
         <li><span class="tag">SBのリンプ</span>Sharklingの6-max SBはレイズ頻度のみ掲載しています。練習では「レイズ」と「レイズしない（リンプまたはフォールド）」の2択です。PokerMadmanの9-max SBはレイズ／フォールドのチャートです。</li>
-        <li><span class="tag">対オープン</span><strong>Pokalab の自社プリフロップ・ソルバー</strong>（6-max・100BB、GGレーキ5%・10BBキャップ、オープン2.5BB／SBは3BB）。誰か1人がオープンし、ヒーローまで全員フォールドした15マッチアップについて、フォールド／コール／3ベットの頻度を出典の解のまま採用しています。このツリーでは MP・CO にコールがなく（3ベットかフォールド）、BTN・SBのコールも約5%までで、広くコールするのは BB だけです。3ベットのサイズは BTN 7.5BB／SB 12BB／BB 13BB（対SBオープンでは9BB）で、サイズの採点はせずアクションだけを採点します。RFIの主資料（Sharkling）とは別ツリーのため、オープン率などの数値は資料ごとに完結させ、混ぜていません。</li>
+        <li><span class="tag">対オープン</span><strong>Pokalab の自社プリフロップ・ソルバー</strong>（NL50・6-max・100BB、GGレーキ5%・4BBキャップ、オープン2.5BB／SBは3BB）。誰か1人がオープンし、ヒーローまで全員フォールドした15マッチアップについて、フォールド／コール／3ベットの頻度を出典の解のまま採用しています。このツリーでは MP・CO にコールがなく（3ベットかフォールド）、BTN・SBのコールも約5%までで、広くコールするのは BB だけです。3ベットのサイズは BTN 7.5BB／SB 12BB／BB 13BB（対SBオープンでは9BB）で、サイズの採点はせずアクションだけを採点します。RFIの主資料（Sharkling）とは別ツリーのため、オープン率などの数値は資料ごとに完結させ、混ぜていません。</li>
         <li><span class="tag">対象範囲</span>プリフロップは6-max・9-maxのRFIを扱います。フロップのコールとフォールドは指定された手札での期待値を比べて採点し、ベットサイズは設問で指定した方針に合うかを採点します。</li>
         <li><span class="tag">比較ドリル</span>BTN対BBは開始ポット12BB、SPR 1・4・8で、チェックとオールインに絞ったゲームを解いています。スタック・ポット問題では各席の拠出額と獲得資格から計算し、EQTを使う問題は前提値を明記します。</li>
         <li><span class="tag">セル編集</span>レンジ表であなたが編集した頻度は、出典値に対するあなた自身の調整として金枠で表示され、練習の判定にも反映されます。</li>
       </ul>
-      <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。対オープン：Pokalab（pokalab.com/strategy の公開ツリー）。取得日：2026-11-29。</p>
+      <p class="small">出典URL：Sharkling（sharkling.io/preflop-poker-charts/btn ほか各ポジション）／ PokerMadman（pokermadman.com/poker-starting-hands-chart）／ 照合：GTO Mentor（gtomentor.com）。取得日：2026-11-28。対オープン：Pokalab（pokalab.com/strategy の NL50 ツリー、登録アカウントで取得）。取得日：2026-11-29。</p>
     </div>
 
     <div class="lcard">
@@ -1386,7 +1386,7 @@ function renderQuestion(){
     meta.push("フロップ開始時SPR："+spr);
   }else if(cur.mode==="vsopen"){
     var vs=VsOpen.spot(cur.vsKey);
-    $("sizeNote").textContent="出典：Pokalabの自社ソルバー（6-max・100BB、GGレーキ5%・10BBキャップ）。オープンは2.5BB（SBは3BB）、3ベットは合計"+vs.threeBetTo+"BBです。"+(vs.hasCall?"":"この席にはコールがなく、3ベットかフォールドの二択です。");
+    $("sizeNote").textContent="出典：Pokalabの自社ソルバー（NL50・6-max・100BB、GGレーキ5%・4BBキャップ）。オープンは2.5BB（SBは3BB）、3ベットは合計"+vs.threeBetTo+"BBです。"+(vs.hasCall?"":"この席にはコールがなく、3ベットかフォールドの二択です。");
     meta.push("プリフロップ");
     meta.push("あなた："+cur.heroPos);
     meta.push(cur.opener+" が "+vs.openTo+"BB にオープン（このツリーでのオープン率 "+VSOPEN_OPEN_PCT[cur.opener]+"%）");
@@ -1848,7 +1848,7 @@ function buildVsOpenExplain(picked,freqs){
 function vsOpenAnswer(a){
   var freqs=freqsForCurrent(), j=judge(a,freqs);
   var s=VsOpen.spot(cur.vsKey);
-  var sub="出典：Pokalab 自社ソルバー 6-max 100BB（GGレーキ5%・10BBキャップ） "+cur.heroPos+" vs "+cur.opener+" オープン "+s.openTo+"BB";
+  var sub="出典：Pokalab 自社ソルバー NL50 6-max 100BB（GGレーキ5%・4BBキャップ） "+cur.heroPos+" vs "+cur.opener+" オープン "+s.openTo+"BB";
   const analysisEntry = {kind:"vsopen", format:"6max", pos:cur.heroPos, opener:cur.opener, hk:cur.hk, action:a};
   recordResult(j.ok, "対オープン", function(){ showFeedback(a,freqs,j,buildVsOpenExplain(a,freqs),sub); }, null, analysisEntry);
 }

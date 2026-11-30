@@ -467,3 +467,31 @@ is specific to the update transition window.
   table's vh factor drops (32→26, floor 158px) so the 320×568 fit
   the owner requires still holds; the cascade order of that media
   query matters (it must follow the base .oval-wrap rule).
+
+## Addendum — 2026-11-29 vs-open source tree NL10 → NL50 (RELEASE 22)
+
+- **Owner request:** after registering a free Pokalab account (his
+  instruction; account held by the agent), extract the NL50 tree's
+  full matchup matrix, compare it with the shipped NL10 data, and
+  proceed with the implementation.
+- **Source:** the same Pokalab solver family, NL50 tree (6-max,
+  100BB, GG rake 5% capped at 4BB, opens 2.5BB / SB 3BB). The NL50
+  bundle files are auth-gated, so the owner downloaded them in his
+  own browser and supplied them; the pf_tree.json is byte-identical
+  to NL10's (same tree structure), only gto_profile.json differs.
+- **Verification of the supplied files:** extracted aggregates match
+  the app's displayed NL50 aggregates for all 15 matchups exactly
+  (to display rounding), and the published PDF aggregates for all
+  five BB matchups exactly. Opener widths: 17.6 / 22.3 / 29.1 /
+  43.6 / 43.5.
+- **Comparison vs NL10:** combo-weighted aggregates differ by at
+  most 0.5pt across all 45 values; per hand, 52 of 2535 cells
+  change their top action (all boundary hands, e.g. A8s, K5s,
+  65s) and the largest single-cell shift is 0.467.
+- **Changes:** vs-open-data.js regenerated from the NL50 tree;
+  source wording updated in the Learn tab, the drill's source
+  notes and the README (NL50, 4BB cap); test pins moved to the
+  NL50 aggregates and opener widths (JTs vs CO: call 62% /
+  3-bet 38%). Suite 96/96; mobile layout, RFI sources, equity,
+  position solutions, free-play sample and storage verifiers
+  all pass.
