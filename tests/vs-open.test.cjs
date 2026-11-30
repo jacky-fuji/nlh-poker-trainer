@@ -4,16 +4,17 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {loadTrainer} = require('./load-trainer.cjs');
 
-/* Aggregates verified 2026-11-29 against the Pokalab app's own
-   displayed values (BTN vs CO, SB vs BTN, BB vs BTN exact) and the
-   published NL50 PDF tree for the BB rows (within 0.5pt). */
+/* NL50 tree (RELEASE 22). Aggregates verified 2026-11-29 against
+   the Pokalab app's own displayed values for all 15 matchups
+   (exact to display rounding) and the published NL50 PDF tree
+   for the BB rows (exact). */
 const EXPECTED_AGG = {
-  'MP vs UTG': [91.9, 0.0, 8.1], 'CO vs UTG': [91.6, 0.0, 8.4], 'CO vs MP': [90.4, 0.0, 9.6],
-  'BTN vs UTG': [87.6, 5.2, 7.2], 'BTN vs MP': [86.0, 5.5, 8.5], 'BTN vs CO': [84.1, 5.3, 10.5],
-  'SB vs UTG': [90.1, 4.3, 5.7], 'SB vs MP': [88.5, 4.2, 7.3], 'SB vs CO': [86.1, 4.8, 9.1],
-  'SB vs BTN': [83.0, 4.1, 12.9],
-  'BB vs UTG': [78.2, 16.7, 5.1], 'BB vs MP': [75.0, 18.5, 6.5], 'BB vs CO': [70.1, 21.5, 8.4],
-  'BB vs BTN': [59.8, 27.6, 12.6], 'BB vs SB': [48.9, 32.8, 18.3]
+  'MP vs UTG': [91.9, 0.0, 8.1], 'CO vs UTG': [91.7, 0.0, 8.3], 'CO vs MP': [90.4, 0.0, 9.6],
+  'BTN vs UTG': [87.4, 5.4, 7.2], 'BTN vs MP': [85.9, 5.8, 8.3], 'BTN vs CO': [83.9, 5.4, 10.6],
+  'SB vs UTG': [90.0, 4.3, 5.7], 'SB vs MP': [88.5, 4.3, 7.2], 'SB vs CO': [86.2, 4.8, 9.1],
+  'SB vs BTN': [82.9, 4.3, 12.8],
+  'BB vs UTG': [78.3, 16.6, 5.1], 'BB vs MP': [75.0, 18.2, 6.7], 'BB vs CO': [70.0, 21.5, 8.5],
+  'BB vs BTN': [59.7, 27.6, 12.7], 'BB vs SB': [48.4, 33.2, 18.3]
 };
 const combos = hk => hk.length === 2 ? 6 : (hk[2] === 's' ? 4 : 12);
 
@@ -58,7 +59,7 @@ test('vs-open table: call option exists only where the tree has one', () => {
   assert.equal(app.VsOpen.spot('SB vs BTN').threeBetTo, 12);
   assert.equal(app.VsOpen.spot('BB vs BTN').threeBetTo, 13);
   assert.equal(app.VsOpen.spot('BB vs SB').threeBetTo, 9);
-  for (const [seat, pct] of Object.entries({UTG: 17.6, MP: 22.2, CO: 29.1, BTN: 43.4, SB: 43.6})) {
+  for (const [seat, pct] of Object.entries({UTG: 17.6, MP: 22.3, CO: 29.1, BTN: 43.6, SB: 43.5})) {
     assert.equal(app.VSOPEN_OPEN_PCT[seat], pct, `open% ${seat}`);
   }
 });
@@ -80,7 +81,7 @@ function dealVsOpen(app, key, hk) {
 
 test('vs-open drill: BTN vs CO offers call, grades by chart frequency', () => {
   const app = loadTrainer();
-  dealVsOpen(app, 'BTN vs CO', 'JTs'); // call 63.85% / 3-bet 36.15%
+  dealVsOpen(app, 'BTN vs CO', 'JTs'); // call 62% / 3-bet 38% (NL50 tree)
   const row = app.$('actionRow').innerHTML;
   assert.match(row, /data-a="call"/);
   assert.match(row, /3ベット/);
